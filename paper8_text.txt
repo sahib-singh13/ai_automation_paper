@@ -1,0 +1,2125 @@
+arXiv:2602.02293v1 [cs.SE] 2 Feb 2026
+
+Before Autonomy Takes Control: Software Testing in Robotics
+NILS CHUR, Ruhr University Bochum, Germany
+THIAGO SANTOS DE MOURA, Ruhr University Bochum, Germany
+ARGENTINA ORTEGA, University of Bremen, Germany and Ruhr University Bochum, Germany
+SVEN PELDSZUS, Ruhr University Bochum, Germany and IT University of Copenhagen, Denmark
+THORSTEN BERGER, Ruhr University Bochum, Germany and Chalmers | Gothenburg University, Sweden
+NICO HOCHGESCHWENDER, University of Bremen, Germany
+YANNIC NOLLER, Ruhr University Bochum, Germany
+Robotic systems are complex and safety-critical software systems. As such, they need to be tested thoroughly.
+Unfortunately, robot software is intrinsically hard to test compared to traditional software, mainly since the
+software needs to closely interact with hardware, account for uncertainty in its operational environment,
+handle disturbances, and act highly autonomously. However, given the large space in which robots operate,
+anticipating possible failures when designing tests is challenging. This paper presents a mapping study by
+considering robotics testing papers and relating them to the software testing theory. We consider 247 robotics
+testing papers and map them to software testing, discussing the state-of-the-art software testing in robotics
+with an illustrated example, and discuss current challenges. Forming the basis to introduce both the robotics
+and software engineering communities to software testing challenges. Finally, we identify open questions and
+lessons learned.
+CCS Concepts: • Computer systems organization → Robotics; • Software and its engineering →
+Software testing and debugging.
+Additional Key Words and Phrases: service robotics, software testing
+
+1
+
+INTRODUCTION
+
+Robotic systems are on the rise, operating across diverse domains such as healthcare, agriculture, and
+transportation, making reliability and safety crucial. These systems combine hardware and software
+components to act autonomously in dynamic and safety-critical environments [72]. Consequently,
+thorough testing before deployment is required to uncover failures—“the inability of the system to
+perform its required functions within specified performance requirements” [97]—but also to evaluate
+performance, standards conformance, and ensuring their trustworthiness and reliability. Inadequate
+testing can lead to personal injury, damage to infrastructure, and loss of profit.
+Testing robotic systems poses unique challenges, as the software has to handle sensor noise,
+actuator variability, and other external influences that introduce non-determinism, which may
+lead to incorrect behavior or unexpected failures [1]. In addition to these robotics-specific challenges [39, 73, 74, 191], robotics software faces the same challenges as traditional software systems,
+requiring various components to work seamlessly together under uncertain and changing conditions.
+Consequently, validating the behavior of robotic systems across a variety of environmental and
+operational conditions remains challenging. Testing in robotics is seen as fragmented and largely
+generic, often ad hoc [12], whereas software engineering has developed comprehensive testing standards [98, 102–104], whose adaptation in robotics remains unclear. To the best of our knowledge, no
+Authors’ addresses: Nils Chur, nils.chur@rub.de, Ruhr University Bochum, Bochum, Germany; Thiago Santos de Moura,
+thiago.santosdemoura@rub.de, Ruhr University Bochum, Bochum, Germany; Argentina Ortega, argentina.ortega@unibremen.de, University of Bremen, Bremen, Germany and Ruhr University Bochum, Bochum, Germany; Sven Peldszus,
+sven.peldszus@rub.de, Ruhr University Bochum, Bochum, Germany and IT University of Copenhagen, Copenhagen, Denmark; Thorsten Berger, thorsten.berger@rub.de, Ruhr University Bochum, Bochum, Germany and Chalmers | Gothenburg
+University, Gothenburg, Sweden; Nico Hochgeschwender, nico.hochgeschwender@uni-bremen.de, University of Bremen,
+Bremen, Germany; Yannic Noller, yannic.noller@rub.de, Ruhr University Bochum, Bochum, Germany.
+
+2
+
+Chur et al.
+
+systematic overview exists that relates robotics testing to software testing standards. Current literature focuses on specific applications, case studies, or single testing methods, but lacks a comprehensive overview of the testing process or appropriate techniques. Although recent studies examined
+software engineering practices in robotics [37, 38, 72] to better understand the particular challenges
+of robotics testing [1, 2, 12, 235], little work provides a concise introduction to robotics testing.
+We address this gap through a systematic literature review of robotics testing, analyzing which
+testing techniques and standards from software engineering have been applied and how. Our goal
+is to introduce established software testing theory to the robotics community while presenting
+the unique characteristics of robotics testing to the software engineering community, thereby
+identifying gaps and challenges.
+2
+
+BACKGROUND AND MOTIVATION
+
+Robotic systems comprise tightly coupled software and hardware components, such as planning
+and control modules, sensors, and actuators. Their interdisciplinary nature, spanning computer
+science, control theory, and mechanical and electrical engineering, complicates testing, which
+must account for heterogeneous components and their intricate interactions, creating numerous
+potential failure points. This challenge is compounded by the frequent absence of formal software
+engineering practices in robotic development, limiting the application of rigorous testing [72].
+Inadequate testing increases the likelihood of failures, the inability of a software system to
+perform its intended functions, such as producing incorrect outputs. Failures arise from underlying
+faults, such as erroneous or missing code [97], and are identified through testing. In robotics, failures often emerge from interactions among software components, individual component faults, or
+unpredictable environments. The use of middleware, while facilitating component integration, introduces additional complexity, making root-cause analysis essential for isolating the precise sources
+of failure. Unlike traditional software failures, which might cause crashes or incorrect outputs,
+robotic software failures can cause physical harm or property damage. Operating alongside humans
+in domains such as healthcare, or autonomous driving makes these systems safety-critical [33],
+requiring rigorous safety validation, often in compliance with strict industry standards [26].
+2.1
+
+Testing
+
+Software testing can be divided into static testing, which examines the software without executing
+it, and dynamic testing, which involves running the software to detect failures. This paper focuses on
+dynamic testing, defined by Lochau et al. [142] as the “dynamic validation/verification of the behavior of a program on a finite set of test cases suitably selected from the usually infinite input/execution
+domain against the expected behavior.” In this context, test cases are discrete, repeatable units that
+enable systematic evaluation of software behavior [103]. Each test case consists of four elements:
+(I) Precondition: The state before test execution, including a robot’s environment, data, software,
+and hardware [103]. This comprises a robot’s initial pose, pose-estimation belief, map, system configuration, and test environment. We distinguish between environment representation, i.e., inputs
+modeling a robot’s surroundings, and the test environment, which includes all resources required
+to execute a family of tests, such as simulators, hardware settings, and middleware configurations.
+(II) Test Input: Data required for test execution, such as commands or stimuli applied to the
+system, ranging from simple function parameters to whole simulation environments.
+(III) Expected Outcome: The expected system behavior or state during test execution, used to
+determine whether the test objective has been met.
+(IV) Postcondition: The state of the system and environment after test completion, including
+“success criteria, failures to check for, etc.” [103], such as confirmation signals, logs showing correct
+behavior, or error messages indicating test failures.
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+3
+
+Table 1. Requirements for our running example
+ID feature
+
+requirement
+
+1 Receive food order from app/kitchen staff
+The robot shall add the new “pick up and delivery” task to its task queue.
+2 Receive request over the network to go to a table The robot shall add the “take order” task to its task queue with a high priority.
+3 Recognize tables with people ready to order
+The robot shall recognize hand gestures from people at the table.
+4 Take order through on-robot touch screen
+The robot shall communicate that it has received the order.
+5 Takes order verbally
+The robot shall listen to the order and create a machine-readable food order task.
+6 Pick up orders from kitchen
+The robot shall wait for confirmation that the food order has been correctly loaded.
+7 Deliver order to table
+The robot shall detect that food orders have been unloaded.
+The robot should ask for confirmation that food orders are correctly delivered.
+8 Pick cutlery and dishes
+The robot shall autonomously collect all dishes and cutlery left at an empty table.
+The robot shall put dirty dishes and cutlery in the sink.
+9 Clean surfaces
+The robot shall move its arm following a grid path while holding a sponge.
+The robot shall be able to autonomously reach a subset of pre-defined locations (e.g. cus10 Navigation
+tomer tables, kitchen pickup and drop-off locations).
+The robot shall not crash into people.
+The robot shall not exceed the maximum safety velocity of 0.8 m/s.
+11 Recharge battery
+Throughout the entire operation, the robot should add “battery recharge” tasks to its
+task queue to maintain at least 40% of its total battery capacity.
+
+Testing robotic systems remains challenging, as they operate in highly variable and continuous
+environments, unlike other cyber-physical systems deployed in more controlled settings. This
+complicates to systematically derive corner cases [1] and specify expected behaviors [4]. Although
+testing of cyber-physical systems has been studied [75], practical guidance tailored to the specific
+characteristics of robotic systems remains limited—particularly for practitioners without a background in software testing or software engineers lacking robotics expertise. This paper aims to
+bridge that gap by providing an overview of the key concepts, test levels, types, and activities
+relevant to robotics testing, supported by concrete examples.
+2.2
+
+A Case Study: Restaurant Robots
+
+For illustration, our running example is a service robot operating in a restaurant. It is inspired
+by challenges in the RoboCup@Home competition, which aims to advance the development of
+personal service robots and benchmarking their performance in realistic home environments.
+Additional inspiration comes from commercial robots, such as Bella and Servi.
+Restaurant Robot: The robot assists waiters by collaboratively taking and delivering orders and cleaning tables. It is a PAL Robotics TIAGo (Fig. 1) with a
+differential-drive base, laser sensors for localization
+and obstacle detection, a 7-degree-of-freedom arm
+with a parallel gripper, an onboard computer, an RGBD camera for perception, and a speaker, microphone
+array, and touchscreen for user interaction.
+
+RGB-D Camera
+
+7-Degree Of
+Freedom Arm
+
+Microphone Array
+Speaker
+Touch Screen
+Parallel Gripper
+
+Diﬀerential-Drive
+Base
+
+Laser Range-Finder
+
+Fig. 1. PAL Robotics TIAGo robot [147]
+
+Tasks. We focus on three tasks, in which the robot must navigate freely within a restaurant
+while avoiding collisions with furniture and people. Its velocity must remain safe and adapt when
+transporting food or liquids. The robot should monitor its battery and recharge to remain available.
+Table 1 presents an (incomplete) list of mission requirements needed to realize the three tasks.
+1. Getting customer orders. The robot receives customer orders via an app, or customers summon
+it via an app or hand gestures. Orders can be entered through the robot’s tablet or using speech
+recognition. Kitchen staff can request the robot to pick up and deliver orders to specific tables.
+2. Pick up and delivery of orders. The robot navigates from its current location to a predefined
+pickup point, where staff loads the order. The robot waits for confirmation that the order has
+
+4
+
+Chur et al.
+
+Fig. 2. A self-adaptive decentralized robotic architecture (SERA) [71]
+
+been successfully loaded before proceeding. Once confirmed, it navigates from the kitchen to the
+designated table and waits for staff or customers to unload the order.
+3. Clean up tables. The robot picks up leftover dishes and cutlery, places them on its tray, and brings
+them back to the kitchen. It can also clean tables using a sponge and dry them with a dish towel.
+Software. Our robot uses the Robot Operating System (ROS) [202], a middleware and robot application framework. A ROS application consists of so-called nodes (i.e., independent software
+components), which communicate using publish-subscribe and other communication mechanisms.
+For instance, a LaserNode publishes sensor readings to a so-called ROS topic, and a LocalizationNode
+subscribes to it and performs computation when receiving new data.
+For our example robot, we use the self-adaptive decentralized robotic architecture (SERA) [71],
+a three-layer architecture comprising mission management, change management, and component
+control (Fig. 2). At the mission management layer, service goals, such as delivering an order to a specific table, are processed and decomposed into actionable tasks, which are coordinated by the local
+mission manager. The change management layer monitors mission execution and reacts to environmental or operational changes, such as blocked paths or human interaction. The adaptation manager
+evaluates these situations and triggers replanning or rescheduling as needed, while the plan executor dispatches tasks to the underlying control components. The component control layer includes
+navigation, motion control, and perception components, and interfaces with hardware and sensors.
+Each component comprises multiple nodes that interacted with other nodes across layers, forming systems of systems. For example, the LocalizationNode process laser scans from the LaserNode
+but also odometry data, maintains a probabilistic belief over the robot’s pose, and continuously
+publishes pose estimates that are used by navigation for obstacle avoidance. Similarly, the motion
+planning & control component simultaneously subscribes to localization updates, map data, and
+obstacle information, while publishing control commands and status feedback to the plan executor
+component. Different update rates between nodes and independent and concurrent execution
+introduce further complexities into the message exchange. Therefore, the behavior of a single
+component is influenced by other components, the current mission, and the adaptation context.
+This tight coupling through asynchronous communication, combined with parallel execution across
+layers, and often required real-time capabilities, shows why robotics software is complex.
+3
+
+METHODOLOGY
+
+Our methodology combines expert knowledge with a survey of the literature to review the stateof-the-art in robotics testing. In particular, we compared the state of the art in software testing, as
+captured in ISO testing standards [98, 102–104], with testing practices in the robotics testing literature. Then, based on our expert knowledge, we characterized the overlap. To this end, we brought
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+5
+
+together experts from multiple relevant fields. The resulting authors comprised experts in robotics,
+testing in general, and software engineering, with most having expertise in multiple of these areas.
+This expertise allowed us to not only provide a comprehensive overview, but also put the existing
+literature and the practices they knew from experience into context. Among others, this complementary expertise allowed us to identify gaps in the current state of the art in robotics software testing.
+We used the body of knowledge on testing from the ISO 29119 standard family (mainly parts
+1–4) [98, 102–104] to systematically identify the aspects of testing considered relevant by the community. Based on our expertise in testing and additional literature, e.g., the documentation of the
+ISTQB Certified Tester [100, 101] and academic testing papers or books [21, 88, 142], all authors
+discussed at which level of abstraction to consider testing aspects and decided, for instance, to
+merge all low-level coverage criteria introduced in the ISO standard.
+Figure 3 shows our strategy. We searched Scopus for papers focusing on testing robotic systems,
+so those that introduce or evaluate testing tools, propose testing techniques, or report on case
+studies that explicitly address verification and validation. We further included studies that discuss
+challenges, limitations, or open problems related to testing. To capture all possible dimensions in
+respect to testing and robotics, we identified papers using the general search string “Robot AND
+Test” on paper titles and abstracts. We limited the search to the categories ‘computer science’ and
+‘engineering’ and required that the papers have any robotic-related author keywords, such as
+navigation, manipulation, or path planning—selected by skimming the full list of 161 keywords
+in Scopus and added to our search term. To ensure quality, we only considered full papers with
+at least six pages, published in journals or conference proceedings. This search resulted in 21,068
+papers potentially reporting about testing of robots or testing techniques for robots. To identify
+the papers that in fact report about testing robots, we applied a two-step filtering, first based on the
+title, and then on the abstract. We filtered 60 papers independently by two authors each, resulting
+in agreement for 50% of them on whether to exclude or include the paper. Disagreements were
+discussed among all authors. Due to the low level of agreement and little information contained in
+the titles, we decided to only exclude obvious cases, resulting in 705 papers after the initial filtering
+based on titles. Next, we applied a second round of filtering based on the abstract. This time, 160
+papers were filtered by two authors each, this time achieving an agreement in 71% of the cases.
+Again, disagreements were discussed among all authors before filtering the papers independently
+thereafter, resulting in 249 included papers after abstract-based filtering.
+We mapped the testing-related concepts of the testing community to the papers identified,
+thereby obtaining an overview of what testing aspects are covered by the robotics community.
+Thereby, we excluded 17 papers because we could not access them, 12 because they were below our
+size limit (which was not in the meta-data), and 28 papers because they did not describe a relevant
+aspect of robot testing related to the testing body of knowledge, despite the abstract indicating so.
+This resulted in 198 papers on testing in robotics, of which 12 report on testing challenges, and the
+remaining 186 we mapped to the testing body of knowledge. Additionally, we conducted a manual
+search for all aspects of the testing body of knowledge with Google Scholar for robotics papers
+Automated Search
+Scopus Search
+"Robot AND Test"
+
+Scopus Filter
+- Keywords
+- Length
+- Journal
+
+21.068
+
+Title Filtering
+
+705
+
+Abstract
+Filtering
+
+249
+
+Manual Filtering
+whole Paper
+
+198
+
+Manual Search
+Search different
+Database (e.g.,
+Google Scholar)
+
+Filter
+- Aspect
+- Length
+- Journal
+
+247
+
++
+
+49
+
+Manual Filtering
+whole Paper
+
+Fig. 3. Overview of our search strategy and selection process
+
+Mapping ISO
+Standard
+
+6
+
+Chur et al.
+
+based on our expertise, especially for aspects that were not covered by the initial search, leading to
+49 additional papers. To broaden the scope of this search, we intentionally did not use Scopus again.
+Based on the mappings between testing body of knowledge and the robotics literature, details
+from the papers, and our experiences in robotics, we then summarized the state of the art of testing
+in the robotics domain. Thereby, we identified testing aspects not covered by the robotics community, discrepancies in the understanding of specific testing aspects, and aspects covered but not as
+systematically as intended in the testing community. These observations build the basis for an informed discussion, particularly leveraging the different perspectives resulting from the backgrounds
+of the authors, to derive recommendations on how to improve the testing of robotic systems.
+4
+
+TEST ENVIRONMENT, LEVELS, TYPES, AND ACTIVITIES
+
+Testing comprises a set of activities that together form the test process [24], deciding what should
+be tested, how, and in which environment. We follow a typical classification of tests introduced by
+software testing standards [98, 102–104]. First, we introduce the test environment in Sec. 4.1, that is,
+context in which tests are executed. Thereafter, test levels are introduced in Sec. 4.2, representing
+different stages of testing that align with the system’s development process. Each test level focuses
+on different parts of the system, from single units to the whole system. Then, test types are presented
+in Sec. 4.3, describing the purpose of the test and whether it accomplishes the intended functionality
+or quality under various conditions. Finally, test activities will be discussed in Sec. 4.4, providing a
+systematic test process, from planning and implementing to execution and evaluation.
+We found, see Fig. 4, that the majority of papers focus on the test environment (59), of which
+most are simulation-based testing (43) followed by real-world testing (13). Under test types, most
+papers discuss non-functional testing (33) with a focus on non-functional performance testing (15);
+or they discuss functional testing (14). Research on test levels (26), divided into integration tests (7),
+acceptance tests (6), end-to-end tests (4), and unit tests (3), as well as testing activities (5) is sparse.
+4.1
+
+Test Environment
+
+The environment in which tests are executed is a particular aspect of testing robots compared
+to traditional software systems. It can either be a simulation-based environment that mimics the
+operational environment, or the real one. Choosing a test environment impacts various aspects.
+While simulation-based environments offer advantages in terms of cost and speed, they do not
+provide the same level of realism as testing in a real environment [2, 174, 206, 237].
+Simulation-Based Testing. Simulation-based testing refers to executing tests within a virtual environment, which can range from simple mocks to high-fidelity simulations. The developed software
+is executed on a virtual model of the robot, including sensors and actuators, and its dynamic environment. Simulation-based testing is widely used in robotics due to its scalability, repeatability, and costefficiency, especially for domains where real-world tests are impossible to conduct [2, 138, 189, 237].
+Simulation-Based
+Simulation-Based Testing
+Testing (43)
+(43)
+Test
+Test Environment
+Environment (59)
+(59)
+
+Test
+Test Environment,
+Environment, Levels,
+Levels, Types,
+Types, and
+and Activities
+Activities (136)
+(136)
+
+Test
+Test Types
+Types (47)
+(47)
+
+Test
+Test Levels
+Levels (25)
+(25)
+Test
+Test Activities
+Activities (5)
+(5)
+
+Real-World
+Real-World Testing
+Testing (13)
+(13)
+Non-Functional
+Non-Functional Testing
+Testing (33)
+(33)
+Functional
+Functional Testing
+Testing (14)
+(14)
+Integration
+Integration Tests
+Tests (7)
+(7)
+Acceptance
+Acceptance Tests
+Tests (6)
+(6)
+End-To-End
+End-To-End Tests
+Tests (4)
+(4)
+Unit
+Unit Tests
+Tests (3)
+(3)
+Test
+Test Environment
+Environment Setup
+Setup and
+and Execution
+Execution (1)
+(1)
+
+Fig. 4. Number of robotics papers reporting about the respective testing
+aspect Testing
+Model-Based
+Model-Based
+Testing (21)
+(21)
+Black-Box
+Black-Box Testing
+Testing (47)
+(47)
+
+Field-Based
+Field-Based Testing
+Testing (41)
+(41)
+Test
+Test Design
+Design Techniques
+Techniques (99)
+(99)
+
+Fuzz
+Fuzz Testing
+Testing (8)
+(8)
+
+Scenario
+Scenario Testing
+Testing (16)
+(16)
+Property-Based Testing
+Testing (6)
+Property-Based
+(6)
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+7
+
+It enables testing diverse scenarios without the risks associated with real-world testing, such as
+property damage, and allows for automated evaluation and regression testing [10, 109, 220, 246].
+Testing in virtual environments comes with the drawback of a limited realism, as it cannot
+fully replicate the complexity of the real world. Although traditional software testing often relies
+on virtual environments to simulate execution conditions, robotic simulations struggle to model
+real-world physics, sensor inaccuracies, and dynamic environmental conditions [204, 225]. Factors
+such as friction, material deformation, and sensor noise also add differences between the simulated
+and real-world performance, also known as the simulation-reality gap [5].
+Research in this direction focuses on building simulation, addressing the simulation-reality
+gap by designing high-fidelity simulations for different robots, such as manipulators and humanoids [134, 194, 212, 227, 269], ground vehicles [228, 232], or aerial vehicles [148]. Resulting in
+many frameworks simplifying simulation setup or robot integration [57, 171, 230, 268], such as
+ground vehicles [14, 222, 236, 252], and space robots [110]. Simulations can also be used to evaluate
+the robotic system [164] or components, ranging from control [45, 47, 99, 150, 168, 219], cooperation
+and formation [160, 174, 226], to perception [83] and navigation [159, 193]. Additionally, research
+is conducted to test the safety of the robot in human-robot interaction [92, 278], or multi-robot
+systems [54, 87, 206]. This only provides a small fraction of the complexity and a founded basis,
+however, grasping the full complexity of simulation-based testing is beyond the scope of our work.
+Real-World Testing. By executing the software on actual robot hardware and letting it operate
+directly in the physical environment, real-world testing is essential for verifying real performance [151, 274] and the correct behavior [125, 155, 186, 253]. Assumptions made in simulation,
+issues related to hardware integration, and environmental variability can be identified. Research
+addresses developing benchmarks for systems for better comparison between solutions [30, 254],
+and safety in human-robot interaction [199, 248]. Real-world testing is often used for higher test
+levels, since the complete system needs to be available. The actual test environment does not
+necessarily have to be the one the robot was designed for and can be a laboratory or a controlled
+real-world environment. Deploying the robot in the environment it is designed for is a special case
+of real-world testing, typically referred to as field-based testing, discussed in Sec. 5.5.
+Real-world testing offers the highest fidelity and realism, but it is costly, less reproducible, and
+time-consuming [229]. A combination of both simulation-based and real-world testing is employed
+to leverage both fidelity and cost [281]. Simulation-based testing during development and real-world
+testing for validation [1, 2, 149]. In the remainder we focus on different testing aspects, whereby
+the test environment plays a secondary role and will therefore not be discussed explicitly.
+4.2
+
+Test Levels
+
+A test level classifies testing activities by the scope and granularity of the system under test,
+specifying where testing is applied and how objectives are aligned with that scope.
+Test levels are best illustrated with the V-model. Depicted in Fig. 5, it is a software-development
+process model that emphasizes testing and that is widely used in safety-critical domains, including
+robotics [27, 140]. It highlights the connection between development activities (left-hand side of the
+V) and testing activities (right-hand side of the V). Each development activity has a direct testing
+counterpart that evaluates the system against the development specification [210]. The V-model is
+only one process model; real development processes in practice combine different models, especially
+with iterative and incremental process models. Many agile processes are also iterative and incremental, and emphasize testing, especially automated testing. These processes are often guided by modeldriven and component-based design, which focus on reuse, formalization, and validation throughout
+the system lifecycle [223, 224]. Here, higher-level descriptions, i.e., models of how the system works
+
+8
+
+Chur et al.
+
+Requirements
+
+Acceptance Tests
+
+System Architecture
+
+End-to-End Tests
+
+Software Architecture
+
+Integration Tests
+
+Detailed Design
+
+Unit Test
+
+the entire system is
+tested against the
+requirements
+complete deployed system
+is tested, e.g., all ROS
+nodes
+
+modules are combined and
+tested as a group, e.g., an
+entire ROS node
+individual units of source code,
+e.g., individual functionalities of an
+ROS node
+
+Implementation
+
+Fig. 5. Test levels in the V-model and examples of related parts of a robotic system
+
+(its structure and behavior), are created first. These models then drive or automate implementation,
+helping manage complexity and easing updates since code can be regenerated instead of rewritten.
+Lim et al. [140] proposed a hierarchical test model, i.e., an organized set of testing levels (unit,
+integration, and system) for robot software components integrated with hardware modules. Their
+model is based on the V-model and uses black-box testing to show efficiency on an embedded robotic
+testbed. Nagrath and Schlegel [173] presented SmartTS, a component-based and model-driven
+method that automates testing at all levels and produces verifiable test records (i.e., results obtained
+by checking component behavior against model-derived contracts) to increase trustworthiness.
+Unit Tests. At the lowest level of the V-model, unit testing verifies the correct implementation of
+small units, such as code functions. It focuses on each unit individually to ensure proper behavior.
+Unit testing corresponds to the activity detailed design of the V-model, where each unit is specified
+and then verified against the specification. Unit tests can be conducted early in the development.
+They can, in principle, be created for each code function, and testing early allows identifying and
+fixing faults early, which lowers engineering costs [158].
+In ROS-based systems, unit tests examine small fragments of it, such as individual functions, rather
+than testing a whole node itself [28]. This level of granularity is consistent with general software testing practice, where unit tests target isolated functionality. To achieve this, the ROS documentation
+recommends decoupling core business logic from ROS-specific code (e.g., callbacks or communication handles) to facilitate testing with standard frameworks like gtest for C++ or unittest for
+Python. Furthermore, it advises writing tests to reproduce bugs prior to implementing fixes and replacing hardware with simulators or mocks to ensure deterministic and repeatable results [207, 208].
+To facilitate automated testing in robotics, Bihlmaier and Wörn [28] proposed the Robot Unit Testing (RUT) methodology. RUT uses sensor and actuator data-based simulations within the ROS framework to test software components and robot behaviors. This ensures high automation, independence,
+and parallel execution. Paikan et al. [184] presented a generic framework for developing and running
+unit tests independent of programming language and middleware. Tests are implemented as plugins,
+allowing easy reuse and grouping into suites. A fixture manager sets up the required environment,
+such as simulators or robot drivers, and monitors resources to ensure consistent test execution.
+Integration Tests. These determine whether individual units of the system interact correctly with
+one another, allowing developers to build confidence in their combination, while verifying that
+their implementations meet requirements. While unit tests target methods or functions, integration
+tests focus on more coarse-grained components, such as an entire ROS node.
+In ROS, integration testing corresponds to the architecture level of the V-model. There, tests
+verify that modules (e.g., methods or functions) work together to form a functioning node and that
+multiple nodes interact properly to provide the actual functionality (e.g., topics, services, actions).
+For example, a perception node may publish data that is consumed by a planning node. According
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+9
+
+to the documentation, developers can use rostest (ROS 1) or launch_testing (ROS 2) to run nodes
+in controlled scenarios. Common issues uncovered at this stage include mismatched message types,
+incorrect service interfaces, race conditions, and resource conflicts [207, 208].
+Brito et al. [35] proposed a graph-based method that represents publish/subscribe interactions
+as communication graphs, combining functional (black-box) and structural (white-box) testing to
+detect message-level faults, such as loss, duplication, and corruption. Their experiments showed
+significant gains in defect detection and coverage. Additionally, Piel et al. [192] presented two
+methods of automated integration testing of publish/subscribe networks. One generates a large
+number of event sequences to find a malfunctioning system state, and the other uses predefined
+event sequences to verify the behavior. Kang and Park [114] addressed the test oracle problem
+for composite components. They developed an automatic generation algorithm, which uses I/O
+relationship analysis and atomic component test cases. Their method significantly reduced the
+time-consuming and error-prone task of manually generating expected results.
+End-To-End Tests. These verify that the system has been built correctly by evaluating the whole
+robot system [12]. At this level, all nodes are executed together and tested under conditions resembling real operation [34]. End-to-end tests are the highest verification level before deployment; they
+correspond to checking the system architecture at the left of the V-model. In ROS systems, these tests
+consider the complete software and all hardware parts, which are assessed in controlled scenarios
+to confirm expected behavior. They are often executed automatically, so developers can repeatedly
+exercise realistic behavior and detect issues that only emerge when all nodes interact [60].
+Several works have explored end-to-end testing in robotics. Erich et al. [60] presented an opensource framework that allows automated testing of collaborative robot applications and evaluates
+the behavior of the system while integrating with CI pipelines. Breitenhuber [34] presented a
+behavior-driven framework for ROS that supports test-first development, introduces behavioral
+specifications, and enables automated end-to-end tests. Cardoso et al. [41] proposed a method for
+verifying modular robotic systems and guiding tests of individual components to build confidence in
+the complete system. Cossell [50] showed how validating software environments and configurations
+in multi-agent platforms can improve system setup and simplify troubleshooting.
+Acceptance Tests. These tests validate that the right system has been built by checking whether
+the robotic system meets its predefined requirements [12, 175]. The whole system is evaluated
+against a specific operational scenario composed of several features, confirming that the robot
+delivers the behavior expected by users or stakeholders. As in the previous level, the system is
+assessed in its entirety, including input and output from external sources such as obstacles or sensor
+noise. Acceptance tests reflect the validation activities on the left side of the V-model, where the
+system is checked against the requirements [55, 217]. This stage requires confirmation by users or
+customers and provides assurance that the system is suitable for its intended purpose.
+Several studies have explored acceptance testing in robotics. Estivill-Castro et al. [62] tested full
+robotic behaviors in simulation using a simplified Model–View–Controller (MVC) pattern for GUIstripped (graphical user interface) simulations, which allowed for efficient assessment of complex
+missions, sometimes even faster than in real life. Kramer and Murphy [130] proposed an automated
+procedure for customer acceptance of unmanned ground vehicles, which exercised all capabilities
+over extended periods in standardized environments and uncovered numerous failures. Nguyen
+et al. [175] advanced behavior-driven development further by adding timing and system behavior
+modeling, enabling the creation and automatic simulation-based checking of specific acceptance
+criteria. Santos et al. [55, 217] proposed converting business requirements into executable scenarios,
+demonstrating reliable fault detection and improved software quality for industrial robotic systems.
+
+10
+
+Chur et al.
+
+Running Example
+For the delivery task (cf. Table 1, requirement 10), unit tests could focus on single nodes,
+such as the velocity controller or the obstacle detection component, using simulated sensor
+inputs to verify behavior in isolation. Integration tests would then combine nodes, for instance,
+navigation, obstacle avoidance, and trajectory tracking, to ensure they interact correctly when
+the robot plans and executes a path. Next, end-to-end tests could execute the full system,
+observing the robot moving from the kitchen to a customer table, while avoiding obstacles
+and following safety constraints. Finally, acceptance tests would place the robot in realistic
+restaurant conditions with dynamic obstacles and human interactions to test the whole system.
+4.3
+
+Test Types
+
+Test types define what is tested and give meaning to testing [103], whether targeting functional
+correctness, performance, or other quality attributes, such as safety and reliability. That is, they are
+divided into functional and non-functional testing. Functional testing targets the functionalities of
+a system, that is, verifying an operational or general property of a system. Non-functional testing
+targets the quality of the system under different operational conditions [17, 88, 101], and is divided
+into two categories: quality, which addresses the quality of the system, and constraints, which
+address, e.g., external regulation, or safety standards the system has to comply with [79].
+4.3.1 Functional Testing. Functional testing evaluates the completeness and correctness of a system’s specific functionalities. Therefore, functional tests are derived from the system’s functional
+requirements and are designed to verify that each component complies with them. In robotics, functional testing often focuses on confirming that the robot can correctly perform the tasks or actions
+it was designed for. That is, focusing on evaluating obstacle avoidance and navigation performance
+in dynamic environments [183], path-following accuracy and motion stability in mobile robots [6,
+46, 111], and perception systems for visual feedback control in industrial robots [129]. Furthermore,
+functional testing assesses the end-effector capabilities, including grasp strength, repeatability, and
+cycle time [63, 127, 141] for manipulator systems. In networked robotic applications, functional
+tests include verifying communication reliability and latency in distributed control scenarios [221].
+With the rapid growth of robotic systems, efforts to define functional tests are conducted, aiming
+to make tests comparable and standardized across application domains [90, 105, 177]. That includes
+establishing agility benchmarks for multi-legged robots [58], navigation and obstacle evaluation
+standards for UAVs [275], and task-based performance measures linking pose estimation errors to
+task success in manipulation [90]. In summary, functional testing in robotics means determining
+functional correctness, combining perception, control, and environment interaction.
+Running Example
+Functional testing could mean evaluating the navigation and obstacle avoidance capabilities,
+e.g., verifying requirements 10 from Table 1. The goal would be testing whether the robot
+can reach a destination without collision, maintaining localization accuracy and adapting to
+environmental changes between its internal map and the physical layout. Verifying functional
+correctness could rely on the standardization procedure by Norton et al. [177]. The robot would
+repeatedly navigate between two locations A and B in a bounded environment containing
+configurable static and dynamic obstacles. Performance metrics (e.g., task success rate, average
+traversal time, collisions) would be recorded by external observation. Applied to our restaurant
+robot, we define two locations, e.g., Kitchen (A) and Table 3 (B), and add obstacles, e.g., chairs
+or moving humans, to simulate reality. The robot would navigate from A to B, updating its map
+upon unexpected obstacles. Functional correctness is determined by measuring task completion
+time, success rate over repetitions, and trajectory deviation.
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+11
+
+4.3.2 Non-Functional Testing. Non-functional testing focuses on aspects that are not directly related to the functionality, but rather the conditions and qualities under which the system operates,
+such as performance constraints, and usability expectations [103]. The term is not precisely defined
+in the literature and often encompasses under-specified functional requirements. To address this,
+non-functional requirements can be further divided into qualities and constraints [79]. The former
+relates to measurable properties of system performance under various conditions, such as usability,
+or resource utilization. The latter relates to compliance with external rules or regulations set by
+stakeholders, regulatory bodies, or industry standards.
+Quality Testing. Evaluating how well a system performs under various operational conditions,
+rather than correct behavior, is called quality testing. It assesses quality characteristics such as
+performance under load, scalability, and compatibility, against defined quality requirements [21].
+The goal is to determine how the system behaves with changing workloads or environmental
+factors. For example, a test can focus on changes in response times with increasing computational
+load, and whether performance remains within acceptable limits. Quality tests provide evidence
+that the software can operate reliably and efficiently across a range of expected conditions.
+Usability Testing evaluates the user experience with a system, including intuitiveness and efficiency. Usability is particularly relevant for human-robot interaction, where the quality of interfaces
+influences user acceptance and task performance. Golchinfar et al. [80] studied the usability of a
+GUI for remote-controlling a service robot during exceptional situations and reports lessons learned
+for designing an interface that improves remote human intervention. Casiddu et al. [43] proposed
+guidelines for designing usability tests for robots, addressing aspects such as participant recruitment,
+sample size, session duration, invasiveness, and influence of the test environment. Moon and Kim
+[167] developed quantitative usability evaluation criteria for movement-support robots designed
+for the elderly, combining interviews and empirical assessment to measure the interaction quality.
+Performance Testing evaluates how efficiently and reliably a system performs its intended functions when operating under typical or expected load [98]. Tests can consider varying operational
+conditions with relation to system performance, such as responsiveness, resource utilization, and
+capacity [103]. Wienke and Wrede [267] introduce a framework to specify, execute, and analyze
+performance tests for individual components of robotic systems. The component under test is
+integrated into a controlled test environment that generates input data and load conditions while
+monitoring performance metrics. That is, tests measure how quickly a system responds to user
+requests, how resource consumption scales with concurrent operations, or whether performance
+degrades under peak demand conditions. It should be made clear that accuracy is a functional
+requirement, whereas, responsiveness and load handling are non-functional performance-related
+requirements. At the system level, Okwu et al. [180] conduct performance testing of an autonomous
+lawn mower by measuring the time to task completion for different grass heights, illustrating
+how environmental factors influence robotic performance. Similarly, Gertman et al. [77] propose
+a method for evaluating the performance of human-robot teams. Performance tests are often
+subdivided into more specific test types, such as load, stress, endurance, and scalability testing,
+depending on the intensity of workload [98], that we consider as separate test types.
+Load testing evaluates performance under varying loads, typically ranging from low and nominal
+to peak loads [98]. The goal is to determine the break point, that is, at which point the system
+performance becomes unstable and unresponsive under realistic workload conditions. For example,
+determining how many simultaneous users, processes, or sensor inputs can be handled before
+failures occur. We did not find papers that explicitly target load testing in the robotics domain.
+Stress testing evaluates the performance when it is pushed beyond its anticipated peak load or
+when available resources (e.g., memory, processor, disk) are reduced below specified minimum
+
+12
+
+Chur et al.
+
+requirements, to evaluate how it behaves under extreme conditions [21, 98]. Stress testing pushes
+the system to its absolute limits and evaluates the behavior beyond the break point. Collet et al.
+[48] introduces RobTest, a tool for stress testing single-arm robots by maximizing the load of the
+CPU. Stress testing for software systems also encompasses volume testing [98], which evaluates
+the performance when processing large volumes of data or when data storage approaches capacity
+limits. However, we did not find papers that target volume testing in the robotics domain.
+Endurance testing evaluates the ability to maintain performance and reliability over an extended
+period of continuous operation [98]. The objective is to detect issues such as resource leaks or gradual performance degradation that may not be encountered in shorter tests. In robotics, endurance
+testing is typically performed by operating a specific subsystem, such as perception, navigation, or
+communication, or the entire system continuously over extended time periods [11, 36]. Ball et al. [15]
+conducted extensive field tests over several weeks to evaluate the robustness of an obstacle detection
+and navigation system under real conditions. Babić et al. [13] developed a vehicle-in-the-loop test
+environment to enable long-term testing of autonomous driving systems, allowing continuous evaluation of autonomy performance without the safety and cost constraints of physical field deployment.
+Capacity testing (also called scalability testing) evaluates performance under conditions that may
+need to be supported in the future. This includes evaluating what level of additional resources (e.g.,
+memory, disk capacity, network bandwidth) will be required to support anticipated future loads [98].
+It ensures that the system can handle increasing loads, such as higher data volume, user load, or
+computational demands, without compromising future performance. Capacity testing in robotics
+often addresses if the software scales with an increasing number of robots. Humphrey et al. [96] developed a scalable interface for a human-multiple robot system, focusing on the effects of increasing
+the number of robots on workload, situation awareness, and robot usage. Hamann and Reina [86]
+proposed a general model of scalability for multi-unit systems and applied it to multi-robot systems.
+Resource utilization testing evaluates the efficiency of computational and energy resources usage
+under various operating conditions. It typically measures CPU and GPU load, memory usage, and
+network bandwidth to identify bottlenecks, ensuring that resources are allocated effectively at
+runtime. These measurements help verify that software systems meet performance and efficiency
+requirements without excessive resource consumption. In robotics, however, resource utilization
+testing ensures real-time constraints are met, even during computationally complex tasks.
+Maruyama et al. [154] discuss performance and resource utilization aspects in ROS2, highlighting
+the challenges of ensuring predictable timing behavior. Similarly, Bédard et al. [22] integrated
+tools such as LTTng into ROS environments to monitor CPU and memory usage during testing.
+Wienke et al. [266] proposed a DSL (cf. model-based testing in Sec. 5.1) to systematically specify
+performance and resource utilization tests for individual robotic components, enabling parametrized
+test cases that capture CPU, memory, and network demands over different execution phases.
+Compared to traditional software, energy consumption is a critical resource in robot software.
+Swanborn and Malavolta [241] developed Robot Runner, a tool to automate experiments to evaluate
+energy consumption and CPU/memory use. Touzout et al. [250] extended it by integrating an
+energy consumption model of a differential-drive robot into a ROS/Gazebo simulation environment,
+improving monitoring and energy management. Gadaleta et al. [69] analyzed energy consumption
+of high-payload industrial robots, measuring energy during tasks at different load conditions to
+validate virtual prototypes. A special case of resource utilization testing mentioned by software
+standards is memory management testing, focusing on performance evaluation in terms of memory
+usage [98]. However, we did not find robotics papers reporting on memory management testing.
+Reliability Testing evaluates whether the system can consistently perform its intended functions
+over time with varying conditions. The goal is to uncover failures or unexpected behaviors that may
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+13
+
+not appear during short-term operation, focusing on stability, dependability, and frequency of failures. Unlike endurance testing, which emphasizes sustained operation and general performance over
+time, reliability testing measures metrics such as mean time to failure or mean time between failures,
+assessing the likelihood that the system will function correctly for a specified period under defined
+conditions [98]. In robotics, reliability testing typically involves long-term simulations, repeated execution of scenarios, and real-world experiments, often complemented by systematic fault injection
+to assess the system’s robustness under abnormal conditions [89, 257]. Tang et al. [244] developed a
+dedicated testbed for evaluating real-time prognostics, health management, and automated contingency management techniques in autonomous vehicles, enabling systematic reliability assessment.
+Deng et al. [53] proposed a timed-automaton-based method to record the occurrence of reliabilityrelated events in automated guided vehicles, providing a quantitative measure of system dependability. Similarly, Hereau et al. [89] introduced a fault-tolerant control architecture for underwater
+robots, where undesirable events are detected and managed by a fault-tolerant module that either
+recovers the system or reports to a mission manager, thereby improving overall system reliability.
+Security Testing evaluates whether a system contains vulnerabilities or flaws that could compromise integrity or confidentiality. The goal is to identify vulnerabilities that could allow unauthorized
+access, tampering, or manipulation of the system or its data [98]. In robotics, security testing is
+particularly critical due to the interaction of robots with physical environments, networks, and
+human operators. Fernandez et al. [64] employed the Elliptic Curve Integrated Encryption Scheme
+to protect data transmissions from malicious attacks for UAV communication systems. Reithner et al.
+[203] conducted penetration tests on mobile robots, revealing vulnerabilities that could compromise
+both robotic operation and network safety. Security testing also targets middlewares such as ROS,
+for instance, Sim et al. [231] developed SMINER to identify vulnerabilities arising from unrestricted
+or falsely implemented behaviors within ROS. Beyond tools and frameworks, security testing in
+robotics benefits from structured engineering practices. Mayoral-Vilches et al. [157] introduced
+SROS2, a set of usable cybersecurity tools and libraries for ROS 2 that help developers add authentication, authorization, and encryption capabilities to robotic systems. Simplifying the process of
+introspecting ROS 2 computational graphs, generating and deploying Identity and Permissions
+Certificate Authorities, and converting ROS 2 security configurations into DDS permissions. They
+proposed a six-step DevSecOps-based methodology for securing ROS2 computational graphs,
+encompassing modeling, artifact generation, and continuous monitoring.
+Constraints Testing. Tests evaluate a system’s adherence to external regulations or requirements
+set by stakeholder, regulatory bodies, or industry standards [98]. Constraints can address various
+topics, including safety regulations, data privacy and protection, insurance policies, and laws.
+Compliance Testing aims to verify that the system adheres to specific standards, regulations, or legal requirements and is also known as conformance or regulatory testing. In robotics, the absence of
+widely adopted, domain-specific standards typically means systems must comply to the regulations
+applicable to their operating environment. For example, autonomous vehicles must conform to traffic
+laws and safety requirements [26]. Bensalem et al. [23] proposed checking compliance against formal
+specifications on traces generated by an instrumented system for the automated testing of real-time
+application conformance. Sohail et al. [234] integrated simulation-based and property-based testing
+to verify robot standard conformance, formalizing and automating the execution of requirements defined in robotics standards as reusable simulation scenarios. This enables partial automation of conformance testing across diverse robot platforms and reveals undetected software and driver defects.
+Safety Testing focuses on ensuring that the system does not, under defined conditions, cause
+injury, harm to humans, or damage to property. Safety testing can be considered a subset of
+compliance testing, but unlike compliance testing, it often lacks universally hard-defined rules,
+
+14
+
+Chur et al.
+
+making its evaluation context-dependent. In robotics, safety is particularly critical when humans
+share the operational environment with robots or interact closely in collaborative tasks [78, 93].
+Gleirscher et al. [78] developed a safety controller for a collaborative manufacturing, combining
+synthesis, formal verification, and testing to ensure safe human-robot interaction. Huck et al.
+[93] formalized hazard analysis as a search problem and proposed simulation-based strategies to
+generate test cases that identify hazardous behaviors due to unexpected human actions. For legged
+robots, Weng et al. [264] propose sampling of scenarios to characterize overall safety performance,
+systematically testing potential failure modes under a variety of operational scenarios.
+Running Example
+To evaluate our restaurant robot’s resource (e.g., CPU) utilization we could use the framework
+of Wienke et al. [266]. Using their DSL, developers could model repeated path planning requests
+or simulated camera streams, while the framework monitors CPU and memory usage under
+different input rates or environment complexities. For instance, the navigation stack should
+maintain CPU utilization below a defined threshold to prevent delays in motion control or task
+management. The framework generates synthetic test inputs simulating dynamic obstacle data
+from laser sensors and measure how the navigation algorithm processes them.
+4.4
+
+Test Activities
+
+Having established the meaning of test environment, test levels, and test types, the next step is
+to structure them in a meaningful way, that provides structure to the complete testing of what to
+test, how to test it, and when to test it [176]. Test activities are steps carried out to perform testing
+throughout the test plan. These steps exist regardless of test plan, or strategy they define how testing
+is executed. We will not discuss test process, test plan, and test strategy in detail, as they are very individual for each project or organization, but we provide an intuitive understanding. The test process
+and test plan provide the framework and guidance for organizing the test activities. A test plan is a detailed document that defines the test objectives (what should be achieved with testing), the strategies
+and resources for achieving them, and the schedule for executing tests, thereby coordinating all testing efforts. The test process, in turn, consists of a set of systematic test activities carried out to fulfill
+the test objectives [98]. The test strategy is a high-level, organizational or project-level description of
+how testing will be approached. It defines the principles, general methods, and rules guiding all testing work. Research in this direction considers optimization methods, aiming to minimize total testing
+time while ensuring full coverage of test items, often under resource constraints [81, 143, 245].
+Requirements Analysis and Test Planning. This activity involves analyzing the system requirements, deriving test objectives, and selecting appropriate test types. By the end of this phase, a
+detailed plan is produced that specifies which parts of the system are tested, how they are tested,
+and against which requirements the testing is performed.
+Analyze Requirements identifies all functional and non-functional requirements relevant to testing. These requirements are examined in detail, together with other relevant artifacts, such as design
+specifications, behavioral models, and source code. Together they form the test basis, from which
+the test objectives and test items—the specific units, components, or subsystems to be tested—are
+derived. This step ensures that the subsequent testing activities are systematically aligned with
+the intended system behavior and quality characteristics.
+Test Planning defines test conditions (i.e., what should be tested) and test types—5 for each test objective and item from the requirements analysis [101, 103]. Since it is often impractical to test entire
+systems exhaustively, test planning includes prioritizing which components require more thorough
+evaluation. Finally, this phase determines the most suitable test types (see Sec. 4.3) to achieve the
+defined test objectives, establishing a structured roadmap for subsequent test design and execution.
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+15
+
+Test Design and Implementation. Appropriate test design techniques are applied to systematically derive or select test cases based on the defined test condition and test types. During this
+activity, test conditions are transformed into concrete, executable test cases. When designing the
+test suite, i.e., the complete collection of test cases, coverage objectives are established to ensure
+adequate verification of the system under test. Test coverage is defined as the degree to which coverage items derived from the test basis and test conditions are exercised by the test suite. Coverage
+may include specification-based coverage (e.g., requirements coverage), structural coverage (e.g.,
+statement, branch, or condition coverage), as well as coverage of test data variations and execution
+environments. Traceability between test cases and test basis is maintained to support coverage
+analysis and impact assessment. It should be noted that coverage criteria serve as indicators of
+test completeness, but do not in themselves guarantee defect detection effectiveness. This phase
+results in a detailed test suite, together with defined coverage criteria and traceability information,
+providing the foundation for systematic test execution and evaluation.
+Test Environment Setup and Execution. Once the test suite has been designed, it is executed
+within a controlled test environment that reflects the preconditions defined for each test case. The
+test environment may consist of a simulation-based setup, or a real-world setup. The selection
+depends on various factors, such as the test objectives, and the risks associated with execution.
+During execution, relevant data such as performance metrics, and system states are recorded for
+analysis. In robotics, continuous integration and continuous deployment pipelines are uncommon.
+However, means to improve are still conducted, for example, Swanborn and Malavolta [241] introduced Robot Runner, a tool designed to streamline the execution of measurement-based experiments
+by automating experiment setup, execution, and replication for both simulated and physical robots.
+Test Evaluation. Following the test execution phase, the collected data is analyzed and compared
+against the expected outcomes to determine whether each test has passed or failed. This evaluation
+assesses whether the observed behavior aligns with the specified requirements and whether the
+defined test objectives have been met. However, not only individual test results are evaluated, but
+also a comprehensive evaluation of test coverage is conducted, ensuring that all requirements were
+covered by the test suite. The evaluation phase provides feedback on whether the system meets the
+requirements, deviations or failures may indicate design flaws, implementation errors, or inadequate
+testing. If issues are detected, either the code or the test suite needs to be adapted. Any changes
+to the code base result in regression testing, ensuring that the changes do not introduce new faults.
+Running Example
+We illustrate the activities using requirement 10 (cf. Table 1) as part of the test basis. First,
+the analysis of the requirement determines the purpose of testing and which components are
+involved. For requirement 10, a test objective would be to verify that the robot navigates to target
+locations while avoiding collisions and complying with safe velocity limits. The corresponding
+test items would be the components Motion planning & control and SLAM in the component
+control layer. From the test objective, test conditions representing testable aspects of requirement 10 could be derived, which include, (i) computing a collision-free path to the target, (ii)
+detecting and avoiding dynamic obstacles, (iii) enforcing a maximum velocity of 0.8 m/s, and (iv)
+stopping the robot within the tolerance distance to the target. Second the planning based on the
+test conditions and objective, leads to appropriate test types. For requirement 10 this includes,
+functional testing to validate correct task execution, performance testing to measure traversal
+time and velocity, and safety testing to ensure compliance with speed and collision constraints.
+Thereafter, specific test cases would be designed and implemented. A test case would be:
+
+16
+
+Chur et al.
+
+Precondition: The robot is powered on, localized in the kitchen area, and the restaurant map
+is loaded into the navigation stack.
+Test Input: A navigation command to move to Table 3, provided in the form of the table’s
+coordinates in the restaurant.
+Expected outcome: The robot plans a collision-free path to Table 3, navigates while avoiding
+dynamic obstacles that appear during motion, and never exceeds 0.8 m/s.
+Postcondition: The robot reaches Table 3, stops within 0.3 m of the table, and signals task
+completion to the mission manager.
+During test environment setup and execution, the tests are executed, either in a real
+restaurant or in simulation. For our example, a Gazebo simulation environment of the restaurant,
+with logging and monitoring tools, capturing the robot’s position, velocity, and task states needs
+to be developed. Finally, in test evaluation, the test results (e.g., trajectory/velocity logs, and
+delivery completion timestamps) would be compared against expected results. Deviations, such
+as collisions, overspeeding, or missed delivery confirmations, would be recorded as failures
+and followed by regression testing to verify corrective changes.
+5
+
+TEST DESIGN TECHNIQUES
+
+We have discussed how to structure the test process and give meaning to each test. We now discuss
+techniques to systematically derive test cases from different sources of information. These test
+design techniques classify into: Black-box testing, also known as specification-based techniques,
+White-box testing, also known as structured-based testing, and Experience-based testing [98, 121].
+We found that the majority of papers focus on black-box testing (47), while white-box testing
+is nearly absent (2). Field-based testing has the second most papers (41), followed by fuzz testing
+(8), and finally, experience-based testing (1). Among the black-box testing techniques, model-based
+testing (21) and scenario-based testing (16) are most prominent. Figure 6 shows the distribution.
+5.1
+
+Black-Box Testing
+
+In black-box testing the system is treated as a black box, that is, test cases are derived from externally
+observable or specified behavior of the system, instead of internal structures. The behavior can
+be captured through models, requirements, or other forms from which test cases can be derived.
+In robotics, black-box testing is widely used, whether to test the robustness of the system by
+(43)
+Simulation-Based Testing
+(43)
+generating test cases with mutating valid sequences of requests [197], orSimulation-Based
+a web-basedTesting
+black-box
+Test
+Test Environment
+Environment (59)
+(59)
+testing framework to test components of robotic software [113].
+Real-World
+Real-World Testing
+Testing (13)
+(13)
+Equivalence Partitioning is a technique that divides input and output data into equivalent classes
+Non-Functional
+Non-Functional Testing
+Testing (33)
+(33)
+Test
+(47)
+or partitions. A partition is a set of input or output
+data
+Test Types
+Types that
+(47) is treated the same by the system. Testing
+Test
+Test Environment,
+Environment, Levels,
+Levels, Types,
+Types, and
+and Activities
+Activities (136)
+(136)
+Functional
+(14)
+Functional
+Testing
+(14)
+one input from a partition is assumed to be representative for the whole partition [98,
+101].Testing
+Weinstein
+Integration
+Integration Tests
+Tests (7)
+(7)
+and LaValle [262] introduce equivalence classes
+of
+environments
+to capture situations
+in Tests
+which
+a
+Acceptance
+(6)
+Test
+Acceptance Tests
+(6)
+Test Levels
+Levels (25)
+(25)
+robot cannot distinguish between different worlds based on its control signals and
+sensorTests
+outputs.
+End-To-End
+(4)
+End-To-End
+Tests
+(4)
+Test
+Test Activities
+Activities (5)
+(5)
+(3)
+Unit
+Tests
+(3)
+These equivalence relations group environments
+into classes
+that appear identical to Unit
+the Tests
+robot.
+Test
+Test Environment
+Environment Setup
+Setup and
+and Execution
+Execution (1)
+(1)
+
+Black-Box
+Black-Box Testing
+Testing (47)
+(47)
+
+Field-Based
+Field-Based Testing
+Testing (41)
+(41)
+Test
+Test Design
+Design Techniques
+Techniques (99)
+(99)
+
+Model-Based
+Model-Based Testing
+Testing (21)
+(21)
+Scenario
+Scenario Testing
+Testing (16)
+(16)
+Property-Based Testing
+Testing (6)
+Property-Based
+(6)
+
+Fuzz
+Fuzz Testing
+Testing (8)
+(8)
+White-Box
+White-Box Testing
+Testing (2)
+(2)
+Experience-Based
+Experience-Based Testing
+Testing (1)
+(1)
+
+Fig. 6. Number of robotics papers reporting about the respective testing design techniques
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+17
+
+Boundary Value Analysis focuses on identifying errors at edges or boundaries between partitions
+(often derived using equivalence partitioning). For each boundary, testing focuses on values immediately on either side of the edge—both within and just outside the equivalence class [98, 101].
+We did not find any papers reporting on boundary value analysis in robotics.
+Classification Tree Methods group test inputs, like equivalence partitioning, into non-overlapping
+classes using a tree representation. Each classification represents relevant aspects to test, e.g., input
+types or system states [98]. We did not find any papers reporting this method in robotics.
+Combinatorial Testing obtains a meaningful and manageable subset of test cases, often employed
+to test the interactions of numerous parameters with discrete values. Selecting a combination of
+parameters with specific values reduces the number of test cases. A combination is defined as parameter 𝑃 and values 𝑉 the parameter can take. Test coverage is derived by selecting a subset of 𝑃-𝑉 pairs.
+Different techniques for deriving combinations of 𝑃-𝑉 exist, for example, all unique combinations,
+pair-wise combinations, the set of 𝑃-𝑉 pairs that have value of 𝑉 at least once (also known as each
+choice testing), or the set of 𝑃-𝑉 pairs resulting from fixing all parameters to a “base” value and then
+varying the value of one parameter at a time, setting it to its non-base valid values (known as base
+choice testing) [98]. Klück et al. [128] used combinatorial test design techniques to create and manage scenarios for advanced driver assistant systems by using ontologies to describe the environment.
+Decision Table Testing evaluates combinations of conditions to determine distinct outcomes,
+particularly effective for logical relationships. These tables are constructed by defining system
+conditions and corresponding actions. Each column represents a decision rule, a unique condition
+combination, and its associated actions. In limited-entry decision tables, condition and action values
+are typically Boolean. Conversely, extended-entry decision tables may take multiple values for
+conditions and actions, such as numerical ranges, equivalence partitions, or discrete values [98, 101].
+We did not find any papers reporting on decision table testing in robotics.
+Model-Based Testing (MBT). MBT systematically derives test cases from behavioral models that
+define the required or expected behavior of a system and should not be confused with environment
+or simulation models, [98, 101]. These models abstract different aspects of the system, targeting
+the full system or individual components [61, 198], or capture the behavior in different contexts,
+such as human-robot interaction [163], and support systematic test case generation by exploring
+the model’s states and transitions [117, 163].
+Common representations can be formal or semi-formal, include state machines, automata, or
+DSLs [258] which capture the expected behavior and interactions [91]. State transition testing,
+a special case of MBT, models the system as a state machine, capturing all relevant states and
+transitions [98, 101]. Inputs cause changes in system states, and test cases are designed to cover
+valid and invalid transitions between states. A test case is usually represented as a sequence of
+inputs/events, which results in a sequence of state changes (and actions, if needed).
+MBT has been widely adopted in robotics, particularly because behavioral models leverage
+complex interaction descriptions, focusing on different aspects, such as safety, robustness analysis,
+interaction (human-robot or multi-agent), corner-case exploration, and coverage. Micskei et al.
+[163] presented context models that model the behavior for complex situations for safety and
+robustness of the control software of autonomous systems, allowing context-aware scenario generation, from which test cases can be derived. Zendel et al. [277] introduced VITRO a framework
+to evaluate the robustness of computer vision solutions by automatically creating 3D scenes from
+domain descriptions and creating test cases from them.
+For collaborative tasks, models are used to define interaction behavior and generate test cases,
+such as in human-robot interaction [260], or autonomous driving [218]. Colored petri nets have
+been used to model interactions and system dynamics, supporting verification of the cooperative
+
+18
+
+Chur et al.
+
+behavior [139, 213]. Test-case generation is guided through coverage criteria of the petri nets and
+evolutionary algorithms to maximize interactions while minimizing the number of test cases [213].
+In human-robot interaction, Belief-Desire-Intention agent models emulate intelligent and adaptive
+robots, providing rational agency and a reasoning mechanism for planning, to support realistic
+test generation [9].
+DSLs [258], or other tools and frameworks, support the systematic generation of test cases, including corner case identification. For instance, graphical DSLs have been used to specify models as
+graphs of locations and transitions, annotated with probabilities and events, enabling the automatic
+generation and execution of test cases in simulation environments [198]. The TestIt framework supports integration testing of ROS packages, by providing an interface for model checking tools like Uppaal [116, 117]. It allows model generation from behavior trees or other specifications and includes
+the creation of placeholder components for dependencies, enabling testing of complex software.
+Núñez et al. [178] present a formal testing theory for probabilistic, cyclic robotic control software
+by introducing ptockLTS models and defining a comprehensive set of implementation relations that
+enable sound, systematic MBT under varying observability assumptions. For modeling environmental behaviors and environmental factors, extended finite state machines have been used. Test
+cases are generated using graph-coverage criteria over abstract world models and then transformed
+into executable test cases using input-space partitioning [8].
+Further research aims to develop tools and frameworks, or integrate continuous integration into
+MBT workflows to automate test generation and execution [91, 119, 122, 153, 169, 261, 263].
+Running Example
+For our restaurant robot, we could evaluate the perception system, especially requirements
+3 and 8, with MBT and the VITRO framework [277]. First, we would define a domain model
+representing the restaurant environment including relevant objects (e.g., tables, human hands,
+trays). Each object would be assigned visual properties (e.g., shape, size, color, texture) and
+referenced with 3D models. Changing visual conditions, such as shadows, reflections, and
+glare from overhead lights, called “visual criticalities” in VITRO, could be selected from the
+provided catalog. From this domain model, VITRO could automatically generate 3D restaurant
+scenes and render synthetic images that systematically vary object configurations and lighting
+to achieve measurable domain coverage. For example, it could generate scenes where hands
+are partially occluded by other objects, or where motion blur affects hand gestures. Each
+rendered image would be paired with automatically generated ground truth annotations,
+such as object masks and bounding boxes for “plate” and “hand” Using clustering and evenly
+distributed sampling, VITRO reduces redundant test cases. These generated datasets would
+then be input to the perception components to evaluate their performance under varying
+conditions. The automatically produced ground truth would allow evaluation of functional
+metrics (e.g., precision and recall) and robustness metrics (e.g., sensitivity to lighting changes or
+occlusions). Practically, the robot’s camera parameters (field of view, resolution, lens distortion)
+would be mirrored in the VITRO rendering setup to ensure realistic input conditions.
+Scenario Testing. This method evaluates system behavior through realistic (often end-to-end)
+interaction sequences instead of isolated input/output pairs [98]. Scenarios capture realistic situations that the system may encounter [42, 172, 238]. A scenario describes expected behavior across
+a flow of events, capturing both nominal (“main” scenarios) and unexpected or failure (“alternative”
+scenarios) cases. In robotics, scenario-based testing is widely adopted, because it allows specifying
+sequential interactions, environmental context, and dynamic conditions easily. Domain-specific
+languages are commonly used to model environments and define diverse test scenarios, allowing to
+specify complex scenes and environmental conditions in a structured format [163, 200, 201]. Such
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+19
+
+DSLs enable systematic and repeatable test scenario generation for simulation-based testing, which
+is particularly useful in domains like robotics and autonomous driving, where system behavior
+depends on a series of interactions and context, rather than isolated test cases [201].
+Applications of scenario testing in robotics range from validating manipulation and navigation
+behavior to evaluating robustness under uncertainty. For example, the STAMINA project evaluated
+a robotic kitting system using six typical scenarios to assess performance under realistic conditions [131]. Scenario testing has also been applied to test the robustness of prognostics-enabled
+decision-making algorithms under sensor noise and timing disturbances [242], to reconstruct crash
+scenarios for testing autonomous driving algorithms from dashcam footage [20], and to validate
+UAV landing strategies on fixed or mobile platforms through three controlled scenarios [85]. Similar, Fornasier et al. [68] introduce VINSEval, a simulation-based framework for systematically
+evaluating visual-inertial navigation systems (VINS) using parametrized scenarios with controlled
+variations in sensor noise, illumination, and environmental conditions.
+A variety of tools support scenario generation and execution. AmbieGen provides search-based
+scenario generation using evolutionary algorithms to identify critical scenarios [94, 95]. To test scenarios involving interactions between humans and robots, model-driven frameworks that automatically generate formal models and properties from configuration files and run statistical model checking experiments are deployable in real or simulated environments [136]. Scenarios can be generated
+for autonomous vehicles using imitation learning surrogates to guide an adaptive search, iteratively
+training an imitator agent to simulate the real agent and generate increasingly accurate predictions
+of scenario performance [170]. Ortega et al. [182] introduce composable and executable scenarios
+for simulation-based testing of mobile robots, along with tooling that enables developers to specify,
+reuse, and execute them. They allow adding new semantics, such as dynamic elements (e.g., doors)
+or varying task specifications, to existing models without modification, allowing the creation of rich,
+but manageable scenarios. Kang et al. [115] propose BTScenario, a scenario specification and test
+case generation tool for autonomous driving systems. BTScenario supports a high-level description
+of the spatial layout of map objects, such as roads and junctions, and a behavior-tree-based specification of the temporal behaviors of actors, including cars and pedestrians. Additionally, frameworks
+using scenario models expressed as extended UML sequence diagrams offer structured robustness
+and functional safety evaluations, including detailed trace comparison and coverage metrics [163].
+Running Example
+We could evaluate our restaurant robot’s navigation and obstacle avoidance (requirement
+10, cf. Table 1) with scenario testing and the AmbieGen framework [95]. In AmbieGen, the
+restaurant environment would be parametrized by its size, the minimum and maximum obstacle
+size, and position. It encodes these environmental parameters as individuals in a search-based
+optimization process and evolves them toward scenarios that likely reveal navigation faults.
+Each generated scenario would be translated into a Player/Stage simulation, where the
+robot attempts to deliver an order from the kitchen to a target table. To discover failures in
+a specific environment, we could define a new scenario generator based on the FloorPlan
+DSL [189]. This would enable the generation of more realistic environment descriptions; allow
+finer-grained control over the environment generation (e.g., restaurant layout or poses and
+sizes of tables/chairs); and enable running the scenarios in ROS/Gazebo. During each run,
+metrics (e.g., path completion, collision events, travel time) would be recorded as ROS logs.
+Scenarios where the robot gets blocked, collides, or violates safety constraints (e.g., exceeding
+0.8 m/s) receive higher fitness scores, guiding the generator toward critical conditions, such
+as narrow aisles, partially blocked paths, or dense human traffic. The resulting scenarios could
+be replayed to verify improvements after navigation or perception updates.
+
+20
+
+Chur et al.
+
+Property-Based Testing. Property-based testing validates whether a system fulfills formally
+specified properties or invariants rather than checking individual input/output pairs [65].
+In robotics, property-based testing has been applied to verify runtime invariants in ROS-based
+systems [214]. Typical properties include constraints such as ensuring that a robot never leaves a designated workspace or that sensor values remain within valid bounds. Santos et al. [215] introduce the
+HAROS framework, which provides a ROS-specific property-based testing workflow that extracts
+system models from source code, converts high-level behavioral properties into Hypothesis-driven
+test generators, and automatically detects counterexample message traces via runtime monitors.
+Robert et al. [205] present a simulation-based, property-oriented testing approach in which randomized generation of virtual crop fields and an invariant-based oracle are used to expose navigation
+failures in an agricultural robot across diverse mission scenarios. Santos et al. [216] automatically
+generate test cases from metric first-order temporal specifications, allowing high-level behavioral
+descriptions to drive systematic test generation. Property-based testing has also been used to assess
+robot correctness through the automatic creation of simulated test scenarios. Sohail et al. [233]
+propose a property-based simulation framework to verify individual and multiple action tasks,
+automating test generation and evaluation across varying conditions and parameters. A related
+technique, metamorphic testing, extends property-based to situations where precise oracles are difficult to specify. Zhang et al. [279] provide a framework to define metamorphic relations, expected
+relationships across multiple inputs and outputs, to construct oracles for path-planning algorithms.
+Running Example
+We could apply property-based testing to our ROS-based software with the HAROS framework [215]. Properties would be expressed in the HAROS Property Language and automatically
+translated into executable test schemas using the hypothesis library. This would allow the
+verification of properties such as “the robot’s velocity published on /cmd_vel must never
+exceed 0.8 m/s” (cf. Table 1, requirement 10) or “whenever a delivery_started message is
+published, a corresponding delivery_completed or delivery_failed message must occur”
+(cf. Table 1, requirement 7). HAROS would parse the project’s ROS packages and launch files to
+build the communication graph, then inject message sequences and monitor topic values during
+simulation or runtime. The hypothesis engine would systematically vary message timing, order,
+and content to explore different system behaviors and reveal counterexamples.
+
+5.2
+
+White-Box Testing
+
+White-box testing, also referred to as structure-based testing, uses knowledge of the internal structure, or implementation, for deriving test cases by analyzing the source code or other internal
+representations [98]. White-box testing is primarily used for unit-level or component-level testing,
+or low-level integration testing [88]. Testing standards [98, 101] specify withe-box testing in terms
+of coverage metrics, but they do not describe how concrete test inputs are generated. In practice,
+test inputs are typically derived either manually by engineers using code inspection and domain
+knowledge or automatically, using techniques such as symbolic execution, constraint solving,
+and random or guided input generation. In robotics, white-box testing can be used to verify the
+correctness of motion planning algorithms by ensuring all control paths are exercised [123], or to
+detect distributed errors in modular robotic systems by leveraging internal module logic [209].
+Statement Testing derives test cases so that every executable statement in the considered part of
+the source code is executed at least once [98]. The code is analyzed to identify inputs that achieve
+full statement coverage, which can also reveal dead or unreachable code when certain statements
+cannot be exercised [88, 98]. We did not find any papers reporting on statement testing in robotics.
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+21
+
+Branch Testing creates test suites that execute every branch of the control flow graph [88, 98].
+To this end, the control flow graph is analyzed to identify inputs that trigger each branch in the
+control flow, potentially revealing unreachable branches. We did not find any papers reporting on
+branch testing in robotics.
+Decision Testing creates test cases that execute every decision in the considered part of the source
+code with all possible outcomes (e.g., true and false) at least once [88, 98]. A decision is any point
+where control flow can take alternative paths, such as conditions in if, while, or case statements.
+Inputs are identified that trigger each possible decision outcome. The focus is on exercising each
+decision outcome at least once. Therefore, the resulting test suite subsumes branch testing. We
+did not find any papers reporting on decision testing in robotics.
+Branch Condition Testing extends decision testing with a focus on the evaluation of individual
+atomic conditions rather than only the overall decision outcome [88, 98]. For example, for the
+expression if (A or (B and C)), decision testing considers only whether the entire expression
+evaluates to true or false, whereas branch condition testing requires each atomic condition (i.e., A, B,
+and C) to independently take both true and false values at least once. Branch condition combination
+testing further requires the execution of all possible combinations of atomic condition values,
+resulting in 2𝑁 test cases for 𝑁 conditions [88, 98]. Modified condition decision coverage refines
+this by finding all combinations of atomic conditions within a decision that independently affect
+its outcome [88, 98]. Test cases are derived based on the atomic conditions. We did not find any
+papers reporting on branch condition-based testing technique in robotics.
+Data Flow Testing focuses on how variables are defined, used, and deleted within the source code.
+Test cases are derived by analyzing the control flow to identify definitions (value assignments)
+and uses (value is read, used either in computations or in decisions). For each definition-use (DU)
+pair, inputs are selected that execute the DU-path [98]. The granularity of the paths can change,
+either checking that every definition is reached by at least one test (all-definitions), that definitions
+flow into computational uses (all-c-uses), into predicate uses (all-p-uses), or that both types of
+uses (all-uses). All-du-paths is the most rigorous variant and checks every possible path of each
+definition to its uses [98]. We did not find any papers reporting on data flow testing in robotics.
+5.3
+
+Experience-Based Testing
+
+This test design technique relies on the developer’s knowledge instead of systematically deriving
+test cases from models, code, or other specifications. The developer identifies relevant aspects of
+the system and creates test cases, that is, test cases are derived in an ad hoc manner [88, 98].
+Error-Guessing derives test cases from knowledge of error types and sources of likely errors in the
+system. Test cases can be derived from experiences, error taxonomies or lists, bug or incident trackers, or other knowledge bases [88, 98]. We did not find papers reporting error-guessing in robotics.
+Exploratory Testing enables developers to design and adapt tests spontaneously to discover “hidden properties” of the system that may lead to failures [103]. Test design relies on the developers’
+domain knowledge, heuristics about the system’s behavior, and insights from previous test results.
+In robotics, exploratory experiments have been proposed as an alternative to controlled testing,
+as unpredictable real-world environments make predefined outcomes difficult to specify. Amigoni
+and Schiaffonati [7] introduces exploratory experiments in autonomous robotics since conducting
+traditional controlled experiments can be challenging due to unpredictable environments.
+5.4
+
+Fuzz Testing
+
+Fuzz testing [165], or fuzzing, is a test case generation technique based on large volumes of random
+or pseudo-random inputs [103]. Unlike systematic techniques, fuzzing does not require an explicit
+specification of expected functional behavior. Instead, it relies on observing program reactions to
+
+22
+
+Chur et al.
+
+stressed input conditions, such program crashes detection, timeouts, memory safety violations, or
+other sanitizer-reported errors. Depending on the available system knowledge and instrumentation,
+fuzzing can be applied in black-box, white-box, or grey-box testing, with feedback mechanisms
+(e.g., code coverage) often used to guide input generation and improve fault discovery.
+Fuzzing frameworks for robotics, such as ROZZ [271] and RoboFuzz [124], extend traditional
+fuzzing by supporting multi-dimensional input generation, distributed node coverage, and temporal
+mutation strategies. These frameworks can target both low-level software faults (e.g., memory
+errors, crashes) and higher-level semantic or cyber-physical bugs (e.g., violations of domain-specific
+invariants or real-world constraints). RROSFuzz tests the consistency and robustness of robotic
+software by generating and mutating inputs for different versions or implementations of ROS
+packages and comparing their behavior in RViz [255]. PHYS-FUZZ incorporates physical semantics
+such as robot size, trajectory, and time-to-impact into input generation, effectively identifying
+collision-prone or hazardous navigation behaviors in simulation environments like Gazebo [270].
+Several works focus on uncovering faults in control and behavior logic. RVFuzzer uses controlguided fuzzing for robotic vehicle software, mutating control parameters and using control instability as feedback to reveal input validation bugs leading to unsafe or unstable motion [126]. Similarly,
+Delgado et al. [52] apply grammar-based fuzzing to robotic behaviors in the SMACH framework
+for ROS, generating structured state-machine inputs to identify coding, logic, and configuration
+errors. MDPFuzz focuses on how decision policies learned by models based on Markov Decision
+Processes, such as reinforcement learning and planning-based controllers, behave under unexpected
+or adversarial conditions [187]. It mutates initial environment states and observes whether resulting
+trajectories lead to unsafe or abnormal outcomes.
+In robotics, fuzz testing is particularly useful for identifying robustness and security issues
+in complex, distributed systems. Wang et al. [256] use directed fuzzing with RoboFuzz to inject
+rational but harmful sensor values (e.g., falsified distance readings) in line with the robot’s state
+and environment, revealing vulnerabilities in control logic that can lead to unsafe behavior.
+
+5.5
+
+Field-Based Testing
+
+Field-based testing is a test design technique in which test cases are executed in, or derived from, the
+production environment. Although not defined in existing testing standards, it plays a central role
+in robotics, where realistic environmental conditions and interactions cannot be fully reproduced
+in laboratory settings. Field tests are typically performed at the end-to-end or acceptance level to
+assess both functional and non-functional requirements and can be categorized as ex-vivo, executed
+in the development environment (in-house) using real-world data to replay field scenarios, or invivo, executed directly in the production environment. Tests may run offline on a separate system
+instance, reducing operational risks, or online on the deployed system itself. Ex-vivo and offline
+testing primarily target functional faults, whereas online testing also addresses non-functional
+properties such as performance, security, and robustness [25]. In robotics, field-based testing serves
+different goals, including exploratory field-testing, which aims to uncover unexpected behaviors
+and corner cases in a real-world context, and endurance field-testing, which evaluates the robot’s
+long-term performance and robustness under sustained load in the production environment, usually
+performed at the integration or system level [146, 181]. Despite being resource intensive and requiring a fully built system, field-based testing yields insights not capturable through laboratory or
+simulation-based testing [76, 229]. Field-based testing typically requires instrumenting the software
+and building it for that purpose, which has been studied for ROS-based systems [40].
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+23
+
+In the literature, field-based testing is often conducted in an ad hoc manner to evaluate system performance, reliability, or component behavior in real-world conditions [59, 137, 276]. Numerous studies report deployments and evaluations of robots in the field, underscoring the importance of fieldbased testing for acceptance testing and safety [66, 107, 132]. Considering different types of robots
+such as UAVs [51, 70, 162, 166, 239, 251], UGVs [3, 44, 82, 211], or humanoid robots [16, 132, 259].
+Field-based tests can be applied to different domains, such as agriculture [29, 185, 272, 273, 280],
+heavy duty [84, 190, 243], healthcare [145, 146, 156], or space [18, 133, 265]. Often not only testing
+a single robot but also multi-robot systems in cooperative tasks [49, 66, 118, 135, 188, 196].
+
+6
+
+CHALLENGES AND GAPS
+
+Despite many techniques, testing of robots still faces many challenges. Some of the surveyed papers
+explicitly mention challenges, which we summarize below, based on five categories we identified.
+Simulation-Reality Gap. As briefly discussed in Sec. 4.1, the simulation-reality gap describes
+the difference in fidelity of simulations and real-world [5]. While simulations play a crucial role in
+robotics, creating a simulation providing the same fidelity as the real world is costly and exhausting
+and often infeasible [247]. Robotic simulations struggle to accurately model real-world physics,
+sensor inaccuracies, mechanical wear, and environmental complexity [240]. Factors such as friction,
+deformation, and imperfect sensor calibration introduce discrepancies between simulated and
+real-world performance [2]. Furthermore, modeling the behavior of moving objects, especially
+humans (e.g., pedestrians), is often infeasible in simulations [32, 112, 120].
+Substantial efforts are made in the robotics community to use simulations effectively, supported by
+our results in Sec. 4.1. Many papers address the issue of how to build a simulation environment with
+a sufficient level of fidelity. However, standard simulation for different robot types is still missing.
+Lack of Standards. Missing standards, unified testing processes and a variety of available middleware, such as ROS [202], YARP [161], and SORA [67], can lead to ad hoc testing strategies. The
+broad application scope of robotic systems, from human-robot interaction to autonomous delivery
+drones, makes it especially complex to define standards [31, 32, 152, 195] or standard test courses
+for a uniform validation of the system [106, 108]. Therefore, results across studies are hard to
+compare directly with each other, limiting overall reproducibility. To overcome some of these
+challenges, Caldas et al. [40] propose guidelines to help developers and quality assurance teams
+when developing and testing robots, especially tailored to field-testing.
+The lack of standards often occurs along with a lack of coverage for both requirements and
+systems (e.g., code coverage). While standards provide guidelines and structure, coverage must
+be defined to build trust in the system. Especially, for robotics systems where the input space is
+effectively infinite [1, 163], systematically covering corner cases is important. Unlike traditional
+software systems, which are often deterministic and test cases can be well-defined, robotics operates
+in dynamic and often unpredictable environments. Additionally, sensor noise, actuator variability,
+and human-robot interaction, make identifying corner cases complex and often unfeasible [1,
+163, 249]. For example, it remains difficult to determine the correct behavior for pedestrians [32,
+112, 120, 152]. An unsystematic testing procedure often results in incomplete or absent coverage
+criteria and relies on developers’ domain knowledge, thereby failing to systematically cover corner
+cases [163, 249].
+In robotics, test design techniques, such as scenario-based testing, address these issues by deriving
+test cases from specific scenes. Especially DSLs and modular scenario descriptions provide a basis to
+describe complex scenes systematically. While they are first steps to systematic coverage, they can
+still generate unrealistic scenarios [31, 32, 163, 247]. Property-based testing addresses the challenge
+
+24
+
+Chur et al.
+
+of the infinite input space by defining properties that must always hold. This allows to abstract
+details for each test case and focus on necessary invariants or safety requirements of the system.
+Test Automation. While standards and coverage are important to structure and guide testing, test
+automation can accelerate the process and does not necessarily need an underlying standard. Test
+automation has two main steps, (1) automatically creating meaningful test cases, and (2) developing
+a pipeline for automatic execution and evaluation. For traditional software development, continuous
+integration and deployment pipelines are well established, however, for developing robotic systems,
+these pipelines still lack behind [2, 120, 163]. While using simulations for automation can be powerful, it is challenging [2]. Often, automation is tailored to specific simulators and environment representations, making reuse across multiple projects difficult. Furthermore, robotics relies heavily on
+field-based testing, making test automation nearly impossible, since testing in physical environments
+is difficult to automate and only a very limited number of scenarios can be executed [106, 179, 195].
+Reproducibility and Scalability. Reproducibility and scalability are general cross-domain problems across. Due to the hardware nondeterminism, environmental variability, and human involvement in robotic systems, they are particular challenging in this domain. No real-world conditions
+are alike [179, 195], hardware variation and sensor noise introduce nondeterminism even under
+nominally identical inputs [2, 249]. Furthermore, simulators are not fully deterministic, producing
+different results across different machines [247]. In summary, the reproducibility is not only limited
+across different projects, but also of two versions of the same robot, as small deviations in hardware
+can lead to different behavior. On the other hand, scalability is limited by physical environments,
+which naturally do not scale well, and only a limited number of test cases can be executed per
+day [106, 179, 195]. Simulations can compensate for this problem, but running large numbers of
+simulation tests is computationally expensive and often unfeasible [120]. Furthermore, more test
+design techniques, such as scenario-based testing, do not scale linearly and multi-robot systems
+can create combinatorial explosions of coordination scenarios [163, 179, 195].
+Oracle Problem. Determining the expected outcome of a test—a.k.a. the oracle problem—is a
+general challenge in software testing, and particularly difficult in robotics [19]. While robotics
+inherits this problem from traditional software testing, such as incomplete specifications and ambiguous requirements, real-world uncertainties, physical interactions, and hardware variability only
+complicate it [1]. This makes it difficult to predict the correct system response, as the distinction
+between correct, acceptable, and incorrect system behavior blurs [1, 4]. Often multiple responses
+can be correct, solving the problem in different ways. To tackle the oracle problem, robotics testing
+heavily relies on MBT, scenario testing, and property-based testing, which also provide the ground
+truth. However, developing a model is still a complex, challenging task.
+7
+
+DISCUSSION
+
+We learned that system-level testing (e.g., end-to-end and acceptance testing) conducted in late development stages is dominant in the robotics testing literature. Specifically, black-box techniques at
+the system level, such as scenario-based and property-based testing, are most prevalent. This trend
+is also reflected in the widespread use of simulation- and field-based testing, both of which naturally
+align with system-level evaluation or acceptance testing, as they exercise the robot as an integrated
+whole rather than isolated components. Testing in earlier development stages, such as unit and integration testing, is underrepresented in the literature. This heavy reliance on late-stage system-level
+testing can be problematic, as it complicates fault localization. When failures are detected only at the
+system level, it often remains unclear whether the root cause lies in an individual component, an interaction between components, or the overall system architecture. This increases debugging efforts
+and raises the cost of fault resolution. Future research should bring systematic testing activities
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+25
+
+into earlier development stages, in line with established software testing standards. In particular,
+tailored white-box testing techniques for, e.g., control, perception, are needed to enable systematic
+coverage at unit and integration testing levels. Integrating such techniques into robotics middleware
+and development frameworks would support continuous testing throughout development.
+We observed that more emphasis is on non-functional testing, such as robustness and performance, rather than functional correctness. The distinction between functional and non-functional
+testing often blurs in robotics, as properties such as safety, robustness, and performance are treated
+as functional requirements rather than “could-have” quality attributes. This observation suggests
+that traditional testing taxonomies may require adaptation when applied to robotics. Treating
+robustness and safety as non-functional properties risks under-specifying expected system behavior,
+which in turn hampers systematic test design and assessment. Future research should work toward clearer specification and classification of robotic system requirements, enabling more
+systematic test design that explicitly links functional expectations with measurable system qualities.
+Our survey further revealed that testing processes in robotics are often ad hoc and experimentdriven. Test cases are derived from usage scenarios or domain knowledge instead of systematic
+methods. Corner cases are frequently identified based on developers’ experience and the robot’s
+operational domain. Such practices limit the repeatability and reliability of testing, which can
+affect the trustworthiness of robots. Without systematic coverage or well-defined test criteria, it
+is difficult to assess whether a system has been sufficiently validated before deployment. Moreover, the absence of systematic testing and standards hinders reproducibility and comparability
+across studies, which can negatively impact the credibility of experimental results in the literature.
+Future research should define lightweight, systematic, and resource aware testing-processes
+that align with established software testing standards while accounting for constraints in
+robotics, such as limited hardware availability, restricted testing time, and limited computational
+resources [81]. Standardization in both testing processes and reporting practices would significantly
+strengthen the reliability and comparability of results within the robotics community.
+Finally, addressing the simulation-to-reality gap remains a critical challenge [5]. While simulationbased testing enables scalability and early feedback, field-based testing is essential for exposing
+real-world uncertainties and unmodeled effects. Advancing hybrid testing strategies that systematically combine simulation-based and field-based testing could improve the confidence
+in system behavior under real operating conditions. Further automation in test generation,
+execution, and evaluation, supported by unified testing processes, would improve scalability,
+reduce manual effort, and accelerate testing cycles.
+8
+
+RELATED WORK
+
+Existing reviews of the literature only address specific aspects of testing robotics systems, such as
+formal verification, simulation tools, or safety assurance. Luckcuck et al. [144] conduct a literature
+survey on formal specification and verifications for autonomous robotic systems. They identify
+the unique challenges of these systems and evaluate the current state of the art. Santos et al. [56]
+conduct a mapping study of software engineering for robotics, identifying key concepts and practices. Their work highlights the need for more structured approaches to software engineering in
+robotics, especially for testing methodologies, as they are underrepresented. However, they do
+not provide a structured overview of testing robotic systems and focus more on general software
+engineering practices, instead of testing. Song et al. [235] conduct an industrial and academic study
+to identify concepts of robot testing, bridging the gap between academic research and industrial
+need. Garousi et al. [75] provide a systematic literature mapping of the state-of-the-art practices
+in embedded software systems. They reviewed 312 primary studies, categorizing them by contributions across testing techniques, tools, and identified trends in industry and academia. The study
+
+26
+
+Chur et al.
+
+organizes the research and guides practitioners to understand existing methods, avoid redundancy
+in their testing, and identifies open challenges for testing embedded systems. Araujo et al. [12]
+conduct the first large-scale systematic literature review of validation and verification techniques
+for robotic systems, analyzing 195 studies. They find that research is dominated by formal models
+(e.g., temporal logic, state machines) and generic adequacy measures, with tool use centered on
+model checkers and simulators. The study highlights gaps in domain-specific metrics, consolidated
+benchmarks, and industrial evidence. In contrast, our study focuses on mapping robotics testing
+literature to established software testing standards and taxonomies, offering a perspective that
+emphasizes alignment and coverage rather than technique-centric analysis—enabling us to uncover
+how established software testing concepts are adopted or missing in robotic software testing.
+9
+
+CONCLUSION
+
+We presented the state-of-the-art in robotics testing in relation to the software testing theory. By
+mapping the theory to the reality in robotics, we identified relevant techniques from the software
+testing body-of-knowledge, allowing us to uncover gaps in research and practice. We also described
+challenges reported in the literature and discussed how they are currently addressed. Our analysis revealed that robot testing is often performed at the system level, focusing on end-to-end or acceptance
+tests. Unit and integration tests are rarely found, and black-box techniques dominate, with limited application of white-box techniques. The testing processes are often ad hoc and heavily rely on expert
+experience rather than standardized procedures. These findings indicate that robotics lacks systematic and repeatable testing practices. To advance them, future work should prioritize the establishment of standards, the definition of structured testing processes, and the reduction of the simulationto-reality gap, which remains a persistent challenge for ensuring reliable and transferable results.
+ACKNOWLEDGMENTS
+Partly supported by the EU Horizon 2020 project SESAME (no. 101017258) and the German Federal
+Ministry of Research, Technology and Space (BMFTR) under the Robotics Institute Germany (RIG).
+REFERENCES
+[1] A. Afzal, C. L. Goues, M. Hilton, and C. S. Timperley. 2020. A Study on Challenges of Testing Robotic Systems. In
+ICST.
+[2] A. Afzal, D. S. Katz, C. Le Goues, and C. S. Timperley. 2021. Simulation for Robotics Test Automation: Developer
+Perspectives. In ICST.
+[3] G. Ahuja, D. Fellars, G. Kogut, E. P. Rius, B. Sights, and H. R. Everett. 2009. Test results of autonomous behaviors for
+urban environment exploration. In SPIE Unmanned Syst. Technology.
+[4] M. R. Aliabadi, H. Haghighi, M. V. Asl, and R. G. Meybodi. 2020. Challenges of Specification Mining-Based Test
+Oracle for Cyber-Physical Systems. In IKT.
+[5] E. Aljalbout, J. Xing, A. Romero, I. Akinola, C. R. Garrett, E. Heiden, A. Gupta, et al. 2025. The Reality Gap in Robotics:
+Challenges, Solutions, and Best Practices. Annu. Rev. Control Robot. Auton. Syst. (2025).
+[6] E. Allozi, A. Yilmaz, O. Ervan, and H. Temeltas. 2022. Feasibility Analysis of Path Planning Algorithms.
+[7] F. Amigoni and V. Schiaffonati. 2016. Explorative experiments in autonomous robotics. In MBR.
+[8] A. Andrews, M. Abdelgawad, and A. Gario. 2015. Active World Model for Testing Autonomous Systems Using CEFSM.
+In MoDeVVa@MoDELS.
+[9] D. Araiza-Illan, A. G. Pipe, and K. Eder. 2016. Intelligent Agent-Based Stimulation for Testing Robotic Software in
+Human-Robot Interactions. In MORSE.
+[10] D. Araiza-Illan, D. Western, A. G. Pipe, and K. Eder. 2016. Systematic and realistic testing in simulation of control
+code for robots in collaborative human-robot interactions. In TAROS.
+[11] J. F. Arango, L. M. Bergasa, P. A. Revenga, R. Barea, E. López-Guillén, C. Gómez-Huélamo, J. Araluce, and R. Gutiérrez.
+2020. Drive-By-Wire Development Process Based on ROS for an Autonomous Electric Vehicle. Sensors-basel. 20, 21
+(2020).
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+27
+
+[12] H. Araujo, M. R. Mousavi, and M. Varshosaz. 2023. Testing, Validation, and Verification of Robotic and Autonomous
+Systems: A Systematic Review. TOSEM 32, 2 (2023).
+[13] A. Babić, G. Vasiljević, and N. Mišković. 2020. Vehicle-in-the-Loop Framework for Testing Long-Term Autonomy in a
+Heterogeneous Marine Robot Swarm. RA-L 5, 3 (2020).
+[14] S. Balakirsky, F. M. Proctor, C. J. Scrapper, and T. R. Kramer. 2008. An Integrated Control and Simulation Environment
+for Mobile Robot Software Development. In IDETC/CIE.
+[15] D. Ball, B. Upcroft, G. Wyeth, P. Corke, A. English, P. Ross, T. Patten, R. Fitch, S. Sukkarieh, and A. Bate. 2016.
+Vision-based Obstacle Detection and Navigation for an Agricultural Robot. J. Field Robot. 33, 8 (2016).
+[16] D. Banerjee and K. Yu. 2019. Integrated Test Automation for Evaluating a Motion-Based Image Capture System Using
+a Robotic Arm. IEEE Access 7 (2019).
+[17] L. Baresi and M. Pezzè. 2006. An Introduction to Software Testing. ENTCS 148, 1 (2006).
+[18] T. Barfoot, P. Furgale, B. Stenning, P. Carle, L. Thomson, G. Osinski, M. Daly, and N. Ghafoor. 2011. Field testing of a
+rover guidance, navigation, and control architecture to support a ground-ice prospecting mission to Mars. Robot. &
+Auton. Syst. 59, 6 (2011).
+[19] E. T. Barr, M. Harman, P. McMinn, M. Shahbaz, and S. Yoo. 2015. The Oracle Problem in Software Testing: A Survey.
+TSE 41, 5 (2015).
+[20] S. K. Bashetty, H. Ben Amor, and G. Fainekos. 2020. DeepCrashTest: Turning Dashcam Videos into Virtual Crash
+Tests for Automated Driving Systems. In ICRA.
+[21] G. Bath and J. McKay. 2014. The Software Test Engineer’s Handbook: A Study Guide for the ISTQB Test Analyst and
+Technical Test Analyst Advanced Level Certificates. Rocky Nook Inc.
+[22] C. Bédard, I. Lütkebohle, and M. Dagenais. 2022. ros2_tracing: Multipurpose Low-Overhead Framework for Real-Time
+Tracing of ROS 2. RA-L 7, 3 (2022).
+[23] S. Bensalem, M. Bozga, M. Krichen, and S. Tripakis. 2005. Testing Conformance of Real-Time Applications by
+Automatic Generation of Observers. ENTCS 113 (2005).
+[24] A. Bertolino. 2007. Software testing research: Achievements, challenges, dreams. In FOSE.
+[25] A. Bertolino, P. Braione, G. D. Angelis, L. Gazzola, F. Kifetew, L. Mariani, M. Orrù, M. Pezzè, R. Pietrantuono, S. Russo,
+and P. Tonella. 2021. A Survey of Field-based Testing Techniques. CSUR 54, 5 (2021).
+[26] Z. Bi, Z. Miao, B. Zhang, and C. W. Zhang. 2020. The state of the art of testing standards for integrated robotic
+systems. Rob. Comput. Integr. Manuf. 63 (2020).
+[27] G. Biggs, T. Sakamoto, K. Fujiwara, and K. Anada. 2013. Experiences with model-centred design methods and tools in
+safe robotics. In IROS.
+[28] A. Bihlmaier and H. Wörn. 2014. Robot Unit Testing. In SIMPAR.
+[29] S. Birrell, J. Hughes, J. Y. Cai, and F. Iida. 2020. A field-tested robotic harvesting system for iceberg lettuce. JFR 37, 2
+(2020).
+[30] J. Borenstein and L. Feng. 1995. UMBmark: a benchmark test for measuring odometry errors in mobile robots. In
+SPIE Mobile Robots.
+[31] R. Bostelman, R. Norcross, J. Falco, and J. Marvel. 2013. Development of standard test methods for unmanned
+and manned industrial vehicles used near humans. In Multisensor, Multisource Information Fusion: Architectures,
+Algorithms, and Applications.
+[32] R. Bostelman, W. Shackleford, G. Cheok, and R. Norcross. 2012. Standard test procedures and metrics development
+for automated guided vehicle safety standards. In PerMIS.
+[33] D. Bozhinoski, D. Di Ruscio, I. Malavolta, P. Pelliccione, and I. Crnkovic. 2019. Safety for mobile robotic systems: A
+systematic mapping study from a software engineering perspective. JSS 151 (2019).
+[34] G. Breitenhuber. 2020. Towards application level testing of ROS networks. In IRC.
+[35] M. A. S. Brito, S. R. S. Souza, and P. S. L. Souza. 2022. Integration Testing for Robotic Systems. Softw. Quality J. 30, 1
+(2022).
+[36] A. Broggi, M. Buzzoni, S. Debattisti, P. Grisleri, M. C. Laghi, P. Medici, and P. Versari. 2013. Extensive Tests of
+Autonomous Driving Technologies. T-ITS 14, 3 (2013).
+[37] D. Brugali. 2007. Software engineering for experimental robotics. Vol. 30. Springer.
+[38] D. Brugali. 2014. Exploiting the synergies between Robotics and Software Engineering: a project-based laboratory. In
+EDUCON.
+[39] D. Brugali and P. Salvaneschi. 2006. Stable aspects in robot software development. IJARS 3, 1 (2006).
+[40] R. Caldas, J. A. P. García, M. Schiopu, P. Pelliccione, G. Rodrigues, and T. Berger. 2024. Runtime Verification and Field
+Testing for ROS-Based Robotic Systems. TSE 50, 10 (2024).
+[41] R. C. Cardoso, L. A. Dennis, M. Farrell, M. Fisher, and M. Luckcuck. 2020. Towards Compositional Verification for
+Modular Robotic Systems. EPTCS 329 (2020).
+
+28
+
+Chur et al.
+
+[42] L. Carlone and B. Bona. 2009. A comparative study on robust localization: Fault tolerance and robustness test on
+probabilistic filters for range-based positioning. In ICAR.
+[43] N. Casiddu, F. Burlando, and A. Vacanti. 2020. Humanoid Robotics: Guidelines for Usability. In IHSED.
+[44] S. Chainarong and K. Yaovaja. 2022. Development of an Obstacle Avoidance System for Autonomous Material
+Handling Vehicles. In ICT&KE.
+[45] P. Cheng. 2023. Simulation and Verification of Underwater Robot Target Grasping based on PID Algorithm. In INCET.
+[46] A. R. Chowdhury, G. Soh, S. Foong, and K. Wood. 2018. Experiments in robust path following control of a rolling and
+spinning robot on outdoor surfaces. Robot. Auton. Syst. 106 (2018).
+[47] Y. Chung and Y.-P. Yang. 2021. Hardware-in-the-Loop Simulation of Self-Driving Electric Vehicles by Dynamic Path
+Planning and Model Predictive Control. Electronics 10, 19 (2021).
+[48] M. Collet, A. Gotlieb, N. Lazaar, and M. Mossige. 2019. Stress Testing of Single-Arm Robots Through Constraint-Based
+Generation of Continuous Trajectories. In AITest.
+[49] G. Conte, D. Scaradozzi, D. Mannocchi, P. Raspa, L. Panebianco, and L. Screpanti. 2018. Development and experimental
+tests of a ROS multi-agent structure for autonomous surface vehicles. JINT 92, 3 (2018).
+[50] S. Cossell. 2012. A Novel Approach to Automated Systems Engineering on a Multi-Agent Robotics Platform using
+Enterprise Configuration Testing Software. ACRA.
+[51] P. Ćwiąkała. 2019. Testing procedure of unmanned aerial vehicles (UAVs) trajectory in automatic missions. Applied
+Sciences 9, 17 (2019).
+[52] R. Delgado, M. Campusano, and A. Bergel. 2021. Fuzz testing in behavior-based robotics. In ICRA.
+[53] X. Deng, B. Zhou, X. Sun, H. Yang, and L. Chen. 2021. A method for reliability detection of automated guided vehicle
+based on timed automata. Systems Science & Control Engineering 9, 1 (2021).
+[54] E. Dey, J. Hossain, N. Roy, and C. Busart. 2022. SynchroSim: An Integrated Co-simulation Middleware for Heterogeneous Multi-robot System. In DCOSS.
+[55] M. G. dos Santos, S. Hallé, F. Petrillo, and Y.-G. Guéhéneuc. 2024. AAT4IRS: automated acceptance testing for
+industrial robotic systems. Front. Robot. AI 11 (2024).
+[56] M. G. dos Santos and F. Petrillo. 2021. Software Engineering for Robotic Systems: A Systematic Mapping Study. arXiv
+2102.12520 (2021).
+[57] J. A. Douthwaite, B. Lesage, M. Gleirscher, R. Calinescu, J. M. Aitken, R. Alexander, and J. Law. 2021. A modular
+digital twinning framework for safety assurance of collaborative robotics. Front. Robot. AI 8 (2021).
+[58] P. Eckert and A. J. Ijspeert. 2019. Benchmarking Agility For Multilegged Terrestrial Robots. IEEE Trans. Robot. 35, 2
+(2019).
+[59] D. Erdos and S. E. Watkins. 2008. UAV Autopilot Integration and Testing. In IEEE Reg. 5 Conf.
+[60] F. Erich, A. Saksena, G. Biggs, and N. Ando. 2019. Design and development of a physical integration testing framework
+for robotic manipulators. In Int. Symp. on Syst. Integration.
+[61] J. Ernits, E. Halling, G. Kanter, and J. Vain. 2015. Model-Based Integration Testing of ROS Packages: A Mobile Robot
+Case Study. In ECMR.
+[62] V. Estivill-Castro, R. Hexel, and C. Lusty. 2018. Continuous integration for testing full robotic behaviours in a
+GUI-stripped simulation. In MODELS.
+[63] J. Falco, D. Hemphill, K. Kimble, E. Messina, A. Norton, R. Ropelato, and H. Yanco. 2020. Benchmarking Protocols
+for Evaluating Grasp Strength, Grasp Cycle Time, Finger Strength, and Finger Repeatability of Robot End-Effectors.
+IEEE Robot. Autom. Lett. 5, 2 (2020).
+[64] M. J. Fernandez, P. J. Sanchez-Cuevas, G. Heredia, and A. Ollero. 2019. Securing UAV communications using ROS
+with custom ECIES-based method. In RED UAS.
+[65] G. Fink and M. Bishop. 1997. Property-based testing: a new approach to testing for assurance. Softw. Eng. Notes 22, 4
+(1997).
+[66] W. Fink and M. A. Tarbell. 2009. Multi-rover testbed for teleconducted and autonomous surveillance, reconnaissance,
+and exploration. In SPIE Space Exploration Technologies.
+[67] L. Flückiger and H. Utz. 2014. Service Oriented Robotic Architecture for Space Robotics: Design, Testing, and Lessons
+Learned. J. Field Robot. 31, 1 (2014).
+[68] A. Fornasier, M. Scheiber, A. Hardt-Stremayr, R. Jung, and S. Weiss. 2021. VINSEval: Evaluation Framework for
+Unified Testing of Consistency and Robustness of Visual-Inertial Navigation System Algorithms. In ICRA.
+[69] M. Gadaleta, G. Berselli, M. Pellicciari, and F. Grassia. 2021. Extensive experimental investigation for the optimization
+of the energy consumption of a high payload industrial robot with open research dataset. Rob. Comput. Integr. Manuf.
+68 (2021).
+[70] R. Garcia and K. P. Valavanis. 2009. The implementation of an autonomous helicopter testbed. J. Intell. Robot. Syst.
+54, 1 (2009).
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+29
+
+[71] S. Garcia, C. Menghi, P. Pelliccione, T. Berger, and R. Wohlrab. 2018. An Architecture for Decentralized, Collaborative,
+and Autonomous Robots. In ICSA.
+[72] S. García, D. Strüber, D. Brugali, T. Berger, and P. Pelliccione. 2020. Robotics Software Engineering: A Perspective
+from the Service Robotics Domain. In FSE.
+[73] S. Garcia, D. Strueber, D. Brugali, A. D. Fava, P. Pelliccione, and T. Berger. 2023. Software Variability in Service
+Robotics. EMSE 28, 1 (2023).
+[74] S. Garcia, D. Strueber, D. Brugali, A. D. Fava, P. Schillinger, P. Pelliccione, and T. Berger. 2019. Variability Modeling of
+Service Robots: Experiences and Challenges. In VaMoS.
+[75] V. Garousi, M. Felderer, C. M. Karapıçak, and U. Yılmaz. 2018. Testing embedded software: A survey of the literature.
+IST 104 (2018).
+[76] N. Gasteiger, H. S. Ahn, C. Lee, J. Lim, B. A. MacDonald, G. H. Kim, and E. Broadbent. 2022. Participatory Design,
+Development, and Testing of Assistive Health Robots with Older Adults: An International Four-year Project. J.
+Hum.-Robot Interact. 11, 4 (2022).
+[77] D. I. Gertman, C. McFarland, T. A. Klein, A. E. Gertman, and D. J. Bruemmer. 2007. A methodology for testing
+unmanned vehicle behavior and autonomy. In PerMIS.
+[78] M. Gleirscher, R. Calinescu, J. Douthwaite, B. Lesage, C. Paterson, J. Aitken, R. Alexander, and J. Law. 2022. Verified
+synthesis of optimal safety controllers for human-robot collaboration. Sci. of Comp. Programming 218 (2022).
+[79] M. Glinz. 2007. On non-functional requirements. In RE.
+[80] D. Golchinfar, D. Vaziri, D. Hennekeuser, G. Stevens, and D. Schreiber. 2023. Let me Be your Service Robot: Exploring
+Early User Experiences of Human-Robot Collaboration for Service Domains. In RO-MAN.
+[81] A. Gotlieb, D. Marijan, and H. Spieker. 2020. Testing industrial robotic systems: A new battlefield! In Softw. Eng. for
+Robotics.
+[82] J. M. Gregory, D. Sahu, E. Lancaster, F. Sanchez, T. Rocks, B. Kaukeinen, J. Fink, and S. K. Gupta. 2022. Active Learning
+for Testing and Evaluation in Field Robotics: A Case Study in Autonomous, Off-Road Navigation. In ICRA.
+[83] J. Grzywna, A. Jain, J. Plew, and M. Nechyba. 2005. Rapid Development of Vision-Based Control for MAVs through a
+Virtual Flight Testbed. In ICRA.
+[84] N. Gucunski, B. Basily, J. Kim, J. Yi, T. Duong, K. Dinh, S.-H. Kee, and A. Maher. 2017. RABIT: Implementation,
+performance validation and integration with other robotic platforms for improved management of bridge decks.
+IJIRA 1, 3 (2017).
+[85] Y. Guo, J. Guo, C. Liu, H. Xiong, L. Chai, and D. He. 2020. Precision Landing Test and Simulation of the Agricultural
+UAV on Apron. Sensors 20, 12 (2020).
+[86] H. Hamann and A. Reina. 2022. Scalability in Computing and Robotics. IEEE Trans. Comput. 71, 6 (2022).
+[87] J. Harbin, S. Gerasimou, N. Matragkas, A. Zolotas, and R. Calinescu. 2021. Model-driven simulation-based analysis
+for multi-robot systems. In MODELS.
+[88] A. M. Hass. 2014. Guide to Advanced Software Testing. Artech House, Inc.
+[89] A. Hereau, K. Godary-Dejean, J. Guiochet, and D. Crestani. 2021. A Fault Tolerant Control Architecture Based on
+Fault Trees for an Underwater Robot Executing Transect Missions. In ICRA.
+[90] A. Hietanen, J. Latokartano, A. Foi, R. Pieters, V. Kyrki, M. Lanz, and J.-K. Kämäräinen. 2021. Benchmarking pose
+estimation for robot manipulation. Robot. & Auton. Syst. 143 (2021).
+[91] D. Honfi, G. Molnár, Z. Micskei, and I. Majzik. 2017. Model-Based Regression Testing of Autonomous Robots. In SDL.
+[92] T. P. Huck, C. Ledermann, and T. Kröger. 2020. Simulation-based testing for early safety-validation of robot systems.
+In SPCE.
+[93] T. P. Huck, C. Ledermann, and T. Kröger. 2022. Testing Robot System Safety by Creating Hazardous Human Worker
+Behavior in Simulation. IEEE Robot. Autom. Lett. 7, 2 (2022).
+[94] D. Humeniuk, F. Khomh, and G. Antoniol. 2022. A search-based framework for automatic generation of testing
+environments for cyber–physical systems. IST 149 (2022).
+[95] D. Humeniuk, F. Khomh, and G. Antoniol. 2023. Ambiegen: A search-based framework for autonomous systems
+testing. Sci. of Comp. Programming 230 (2023).
+[96] C. M. Humphrey, C. Henk, G. Sewell, B. W. Williams, and J. A. Adams. 2007. Assessing the scalability of a multiple
+robot interface. In HRI.
+[97] IEEE. 1990. Standard Glossary of Software Engineering Terminology. Int. Std. IEEE Std 610.12-1990.
+[98] IEEE/ISO/IEC . 2021. Software and systems engineering–Software testing – Part 4: Test techniques. Int. Std. ISO/IEC/IEEE
+29119-4.
+[99] C. Insam, A. Kist, and D. J. Rixen. 2020. High Fidelity Real-Time Hybrid Substructure Testing Using Iterative Learning
+Control. In ISR.
+[100] International Software Testing Qualifications Board (ISQTB). [n. d.]. Standard Glossary of Terms Used in Software
+Testing. http://glossary.istqb.org/.
+
+30
+
+Chur et al.
+
+[101] International Software Testing Qualifications Board (ITSQB). 2024. Certified Tester – Foundation Level Syllabus.
+[102] ISO/IEC/IEEE. 2013. Software and Systems Engineering – Software Testing – Part 3: Test Documentation. Int. Std.
+ISO/IEC/IEEE 29119-3.
+[103] ISO/IEC/IEEE. 2013. Software and Systems Engineering –Software Testing – Part 1: Concepts and Definitions. Int. Std.
+ISO/IEC/IEEE 29119-1.
+[104] ISO/IEC/IEEE. 2013. Software and Systems Engineering –Software Testing – Part 2: Test Processes. Int. Std. ISO/IEC/IEEE
+29119-2.
+[105] A. Jacoff, H.-M. Huang, E. Messina, A. Virts, and A. Downs. 2010. Comprehensive standard test suites for the
+performance evaluation of mobile robots. In PerMIS.
+[106] A. Jacoff, E. Messina, and J. Evans. 2001. Reference test courses for autonomous mobile robots. In SPIE Unmanned
+Ground Vehicle Technology.
+[107] Z. Jiang, B. Chen, Z. Ju, Y. Li, Y. Xu, and Y. Zhao. 2023. Design and analysis of a wall-climbing robot for water wall
+inspection of thermal power plants. JFR (2023).
+[108] A. Jiménez-González, J. R. Martinez-de Dios, and A. Ollero. 2013. Testbeds for ubiquitous robotics: A survey. Robot.
+& Auton. Syst. 61, 12 (2013).
+[109] A. Jiménez-Ramírez, J. Chacón-Montero, T. Wojdynsky, and J. González Enríquez. 2023. Automated testing in robotic
+process automation projects. J. of Software: Evolution and Process 35, 3 (2023).
+[110] G. Jochmann, F. Blümel, O. Stern, and J. Roßmann. 2014. The virtual space robotics testbed: Comprehensive means
+for the development and evaluation of components for robotic exploration missions. KI 28, 2 (2014).
+[111] M. R. Kamandar, J. Massah, and M. Jamzad. 2022. Design and evaluation of hedge trimmer robot. Comput. Electron.
+Agric. 199 (2022).
+[112] Y. Kaneshige, S. Satake, T. Kanda, and M. Imai. 2021. How to Overcome the Difficulties in Programming and Debugging
+Mobile Social Robots?. In HRI.
+[113] J. S. Kang and H. S. Park. 2012. Web-based automated black-box testing framework for component based robot
+software. In UbiComp.
+[114] J. S. Kang and H. S. Park. 2015. Automatic Generation Algorithm of Expected Results for Testing of Component-Based
+Software System. IST 57 (2015).
+[115] S. Kang, H. Hao, Q. Dong, L. Meng, Y. Xue, and Y. Wu. 2022. Behavior-Tree Based Scenario Specification and Test
+Case Generation for Autonomous Driving Simulation. In ICITES.
+[116] G. Kanter and J. Vain. 2019. TestIt: An Open-Source Scalable Long-Term Autonomy Testing Toolkit for ROS. In
+DESSERT.
+[117] G. Kanter and J. Vain. 2020. Model-Based Testing of Autonomous Robots Using TestIt. J. Reliab. Intell. Environ. 6, 1
+(2020).
+[118] N. Kapetanović, J. Goričanec, I. Vatavuk, I. Hrabar, D. Stuhne, G. Vasiljević, Z. Kovačić, N. Mišković, N. Antolović,
+M. Anić, and B. Kozina. 2022. Heterogeneous Autonomous Robotic System in Viticulture and Mariculture: Vehicles
+Development and Systems Integration. Sensors 22, 8 (2022).
+[119] D. S. Katz, C. Hutchison, M. Zizyte, and C. L. Goues. 2020. Detecting Execution Anomalies As an Oracle for Autonomy
+Software Robustness. In ICRA.
+[120] P. Kaur, Z. Liu, and W. Shi. 2022. Simulators for Mobile Social Robots: State-of-the-Art and Challenges. In MetroCAD.
+[121] M. E. Khan and F. Khan. 2012. A comparative study of white box, black box and grey box testing techniques. Int. J. of
+Adv. Comp. Sci. and Applications 3, 6 (2012).
+[122] H. Khosrowjerdi and K. Meinke. 2018. Learning-based testing for autonomous systems using spatial and temporal
+requirements. In MASES.
+[123] J. Kim, J. M. Esposito, and V. Kumar. 2005. An RRT-based algorithm for testing and validating multi-robot controllers.
+Technical Report.
+[124] S. Kim and T. Kim. 2022. RoboFuzz: fuzzing robotic systems over robot operating system (ROS) for finding correctness
+bugs. In ESEC/FSE.
+[125] S. Kim, O. A. Philip, A. Tullu, and S. Jung. 2023. Development and Verification of a ROS-Based Multi-DOF Flight Test
+System for Unmanned Aerial Vehicles. IEEE Access 11 (2023).
+[126] T. Kim, C. H. Kim, J. Rhee, F. Fei, Z. Tu, G. Walkup, X. Zhang, X. Deng, and D. Xu. 2019. RVFUZZER: Finding Input
+Validation Bugs in Robotic Vehicles Through Control-Guided Testing. In USENIX Security Symp.
+[127] K. Kimble, K. Van Wyk, J. Falco, E. Messina, Y. Sun, M. Shibata, W. Uemura, and Y. Yokokohji. 2020. Benchmarking
+Protocols for Evaluating Small Parts Robotic Assembly Systems. IEEE Robot. Autom. Lett. 5, 2 (2020).
+[128] F. Klück, Y. Li, J. Tao, and F. Wotawa. 2023. An empirical comparison of combinatorial testing and search-based
+testing in the context of automated and autonomous driving systems. IST 160 (2023).
+[129] M. H. Korayem, K. Khoshhal, and H. Aliakbarpour. 2005. Vision based simulation and experiment for performance
+tests of robot. Int. J. of Adv. Manufacturing Technology 25, 11 (2005).
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+31
+
+[130] J. A. Kramer and R. R. Murphy. 2006. UGV acceptance testing. In SPIE Unmanned Syst. Technology.
+[131] V. Krueger, F. Rovida, B. Grossmann, R. Petrick, M. Crosby, A. Charzoule, G. Martin Garcia, S. Behnke, C. Toscano,
+and G. Veiga. 2019. Testing the vertical and cyber-physical integration of cognitive robots in manufacturing. Robotics
+and Computer-Integrated Manufacturing 57 (2019).
+[132] D. Kuehn, M. Schilling, T. Stark, M. Zenzes, and F. Kirchner. 2017. System Design and Testing of the Hominid Robot
+Charlie. JFR 34, 4 (2017).
+[133] M. Lamboley, C. Proy, L. Rastel, T. N. Trong, A. Zashchirinski, and S. Buslaiev. 1995. Marsokhod: Autonomous
+navigation tests on a Mars-like terrain. Auton. Robots 2, 4 (1995).
+[134] B. Lee, J. Brookshire, R. Yahata, and S. Samarasekera. 2022. Towards Safe, Realistic Testbed for Robotic Systems with
+Human Interaction. In ICRA.
+[135] N. E. Leonard, D. A. Paley, R. E. Davis, D. M. Fratantoni, F. Lekien, and F. Zhang. 2010. Coordinated control of an
+underwater glider fleet in an adaptive ocean sampling field experiment in Monterey Bay. JFR 27, 6 (2010).
+[136] L. Lestingi, M. Askarpour, M. M. Bersani, and M. Rossi. 2021. A Deployment Framework for Formally Verified
+Human-Robot Interactions. IEEE Access 9 (2021).
+[137] G.-Y. Li, R.-T. Soong, J.-S. Liu, and Y.-T. Huang. 2019. UAV System Integration of Real-time Sensing and Flight Task
+Control for Autonomous Building Inspection Task. In TAAI.
+[138] A. Liaqat, W. Hutabarat, D. Tiwari, L. Tinkler, D. Harra, B. Morgan, A. Taylor, T. Lu, and A. Tiwari. 2019. Autonomous
+mobile robots in manufacturing: Highway Code development, simulation, and testing. Int. J. of Adv. Manufacturing
+Technology 104, 9 (2019).
+[139] R. Lill and F. Saglietti. 2014. Testing the cooperation of autonomous robotic agents. In ICSOFT-EA.
+[140] J.-H. Lim, S.-H. Song, J.-R. Son, T.-Y. Kuc, H.-S. Park, and H.-S. Kim. 2010. An Automated Test Method for Robot
+Platform and Its Components. JSEA 4, 3 (2010).
+[141] Z. Liu, W. Liu, Y. Qin, F. Xiang, M. Gou, S. Xin, M. A. Roa, B. Calli, H. Su, Y. Sun, and P. Tan. 2022. OCRTOC: A
+Cloud-Based Competition and Benchmark for Robotic Grasping and Manipulation. IEEE Robot. Autom. Lett. 7, 1
+(2022).
+[142] M. Lochau, S. Peldszus, M. Kowal, and I. Schaefer. 2014. Model-Based Testing. In SFM.
+[143] R. Looije, M. A. Neerincx, and K. V. Hindriks. 2017. Specifying and testing the design rationale of social robots for
+behavior change in children. Cogn. Syst. Res. 43 (2017).
+[144] M. Luckcuck, M. Farrell, L. Dennis, C. Dixon, and M. Fisher. 2020. Formal Specification and Verification of Autonomous
+Robotic Systems: A Survey. CSUR 52, 5 (2020), 41 pages.
+[145] C. L. Lundberg, H. E. Sevil, D. Behan, and D. O. Popa. 2022. Robotic Nursing Assistant Applications and Human
+Subject Tests through Patient Sitter and Patient Walker Tasks. Robotics 11, 3 (2022).
+[146] M. Luperto, M. Romeo, J. Monroy, A. Vuono, N. Basilico, J. Gonzalez-Jimenez, and N. A. Borghese. 2021. What is my
+Robot Doing? Remote Supervision to Support Robots for Older Adults Independent Living: a Field Study. In ECMR.
+[147] S. Macenski, S. Singh, F. Martín, and J. Ginés Clavero. 2023. Regulated Pure Pursuit for Robot Path Tracking. Auton.
+Robot. 47, 6 (2023).
+[148] Ş. Maftei and D. Novischi. 2020. Multi-Robot 2D Simulator for the evaluation of self-organizing robot swarms. In
+AQTR.
+[149] A. Mannion, S. Summerville, E. Barrett, M. Burke, A. Santorelli, C. Kruschke, H. Felzmann, T. Kovacic, K. Murphy, D.
+Casey, et al. 2020. Introducing the social robot MARIO to people living with dementia in long term residential care:
+reflections. Int. J. Soc. Robot. 12, 2 (2020).
+[150] E. P. Marcosig, J. I. Giribet, and R. Castro. 2018. Devs-over-ros (Dover): A Framework For Simulation-driven Embedded
+Control Of Robotic Systems Based On Model Continuity. In Winter Simulation Conf.
+[151] J. Marquez, C. Sullivan, R. M. Price, and R. C. Roberts. 2023. Hardware-in-the-Loop Soft Robotic Testing Framework
+Using an Actor-Critic Deep Reinforcement Learning Algorithm. IEEE Robot. Autom. Lett. 8, 9 (2023).
+[152] A. Marrella, L. Wang, L. Iocchi, and D. Nardi. 2022. A Methodology to Design and Evaluate HRI Teaming Tasks in
+Robotic Competitions. J. Hum.-Robot Interact. 11, 3 (2022), 22 pages.
+[153] E. Martin-Martin, M. Montenegro, A. Riesco, J. Rodríguez-Hortalá, and R. Rubio. 2023. Verification of the ROS NavFn
+planner using executable specification languages. 132 (2023).
+[154] Y. Maruyama, S. Kato, and T. Azumi. 2016. Exploring the Performance of ROS2. In EMSOFT.
+[155] T. Mashrur, Z. Ghulam, G. French, and H. A. Abdullah. 2023. Assistive feeding robot for upper limb impairment—Testing and validation. IJARS 20, 4 (2023).
+[156] F. Mauch, A. Roennau, G. Heppner, T. Buettner, and R. Dillmann. 2017. Service robots in the field: The BratWurst Bot.
+In ICAR.
+[157] V. Mayoral-Vilches, R. White, G. Caiazza, and M. Arguedas. 2022. SROS2: Usable Cyber Security Tools for ROS 2. In
+IROS.
+[158] S. McConnell. 1998. Software project survival guide. Pearson Education.
+
+32
+
+Chur et al.
+
+[159] R. K. Megalingam, A. Rajendraprasad, and S. K. Manoharan. 2020. Comparison of Planned Path and Travelled Path
+Using ROS Navigation Stack. In INCET.
+[160] M. Mercier, S. Phillips, M. Shubert, and W. Dong. 2020. Terrestrial Testing of Multi-Agent, Relative Guidance,
+Navigation, and Control Algorithms. In PLANS.
+[161] G. Metta, P. Fitzpatrick, and L. Natale. 2006. YARP: yet another robot platform. IJARS 3, 1 (2006).
+[162] N. Michael, D. Mellinger, Q. Lindsey, and V. Kumar. 2010. The GRASP Multiple Micro-UAV Testbed. RAM 17, 3 (2010).
+[163] Z. Micskei, Z. Szatmári, J. Oláh, and I. Majzik. 2012. A Concept for Testing Robustness and Safety of the Context-Aware
+Behaviour of Autonomous Systems. In KES-AMSTA.
+[164] R. Mihali, M. Grigorian, and T. Sobh. 2000. Robotic Optimization and Testing for the Formula One Tire-Changing
+Robot. J. Intell. Robot. Syst. 29, 3 (2000).
+[165] B. P. Miller, L. Fredriksen, and B. So. 1990. An empirical study of the reliability of UNIX utilities. Commun. ACM 33,
+12 (1990).
+[166] J. F. Montgomery, A. E. Johnson, S. I. Roumeliotis, and L. H. Matthies. 2006. The Jet Propulsion Laboratory Autonomous
+Helicopter Testbed: A platform for planetary exploration technology research and development. JFR 23, 3-4 (2006).
+[167] M. K. Moon and S.-C. Kim. 2017. Usability evaluation of movement support service robot for elderly. In AHFE.
+[168] A. J. Moshayedi, J. Li, and L. Liao. 2021. Simulation study and PID Tune of Automated Guided Vehicles (AGV). In
+CIVEMSA.
+[169] M. Mossige, A. Gotlieb, and H. Meling. 2015. Testing robot controllers using constraint programming and continuous
+integration. IST 57 (2015).
+[170] G. E. Mullins, A. G. Dress, P. G. Stankiewicz, J. D. Appler, and S. K. Gupta. 2018. Accelerated Testing and Evaluation
+of Autonomous Vehicles via Imitation Learning. In ICRA.
+[171] A. Munawar, Y. Wang, R. Gondokaryono, and G. S. Fischer. 2019. A Real-Time Dynamic Simulator and an Associated
+Front-End Representation Format for Simulating Complex Robots and Environments. In IROS.
+[172] P. Muñoz, A. Cesta, A. Orlandini, and M. D. R-Moreno. 2014. First Steps on an On-Ground Autonomy Test Environment.
+SMC-IT/SCC.
+[173] V. Nagrath and C. Schlegel. 2021. SmartTS: A Component-Based and Model-Driven Approach to Software Testing in
+Robotic Software Ecosystem. Int. J. of Adv. Comp. Sci. and Applications 12, 7 (2021).
+[174] F. Neri, M. Forlini, C. Scoccia, G. Palmieri, and M. Callegari. 2023. Experimental evaluation of collision avoidance
+techniques for collaborative robots. Appl. Sci. 13, 5 (2023).
+[175] M. Nguyen, S. Wrede, and N. Hochgeschwender. 2025. Automated Behaviour-Driven Acceptance Testing of Robotic
+Systems. In IROS.
+[176] W. R. Norris and A. E. Patterson. 2019. System-level testing and evaluation plan for field robots: A tutorial with test
+course layouts. Robotics 8, 4 (2019).
+[177] A. Norton, P. Gavriel, and H. Yanco. 2019. A Standard Test Method for Evaluating Navigation and Obstacle Avoidance
+Capabilities of AGVs and AMRs. SSMS 3, 2 (2019).
+[178] M. Núñez, R. M. Hierons, and R. Lefticaru. 2023. Implementation relations and testing for cyclic systems: Adding
+probabilities. Robot. & Auton. Syst. 165 (2023).
+[179] M. Nybacka. 2009. Opportunities in Automotive Winter Testing.
+[180] M. O. Okwu, L. K. Tartibu, D. R. Enarevba, O. J. Oyejide, O. B. Otanocha, and S. Adumene. 2022. Development of a
+Light Weight Autonomous Lawn Mower and Performance Analysis using Fuzzy Logic Technique. In icABCD.
+[181] A. Ortega, N. Hochgeschwender, and T. Berger. 2022. Testing Service Robots in the Field: An Experience Report. In
+IROS.
+[182] A. Ortega, S. Parra, S. Schneider, and N. Hochgeschwender. 2024. Composable and Executable Scenarios for SimulationBased Testing of Mobile Robots. Front. Robot. AI 11 (2024).
+[183] D. Paez-Granados, Y. He, D. Gonon, D. Jia, B. Leibe, K. Suzuki, and A. Billard. 2022. Pedestrian-robot interactions on
+autonomous crowd navigation: Reactive control methods and evaluation metrics. In IROS.
+[184] A. Paikan, S. Traversaro, F. Nori, and L. Natale. 2015. A generic testing framework for test driven development of
+robotic systems. In MESAS.
+[185] J. Pak, J. Kim, Y. Park, and H. I. Son. 2022. Field Evaluation of Path-Planning Algorithms for Autonomous Mobile
+Robot in Smart Farms. IEEE Access 10 (2022).
+[186] L. Palermino, A. M. M. Fathy, M. Carnevale, and H. Giberti. 2022. Development and testing of a collision avoidance
+algorithm for industrial applications.
+[187] Q. Pang, Y. Yuan, and S. Wang. 2022. MDPFuzz: testing models solving Markov decision processes. In ISSTA.
+[188] J. Park, M. Kang, Y. Lee, J. Jung, H.-T. Choi, and J. Choi. 2023. Multiple autonomous surface vehicles for autonomous
+cooperative navigation tasks in a marine environment: Development and preliminary field tests. IEEE Access 11
+(2023).
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+33
+
+[189] S. Parra, A. Ortega, S. Schneider, and N. Hochgeschwender. 2023. A Thousand Worlds: Scenery Specification and
+Generation for Simulation-Based Testing of Mobile Robot Navigation Stacks. In IROS.
+[190] G. Paul, S. Webb, D. Liu, and G. Dissanayake. 2010. A robotic system for steel bridge maintenance: Field testing. In
+ACRA.
+[191] S. Peldszus, D. Brugali, D. Strueber, P. Pelliccione, and T. Berger. 2025. Software Reconfiguration in Robotics. EMSE
+30, 3 (2025).
+[192] É. Piel, A. González, and H.-G. Gross. 2010. Automating integration testing of large-scale publish/subscribe systems.
+In Principles and Applications of Distributed Event-Based Systems.
+[193] N. Pinrath and N. Matsuhira. 2020. Integration of Virtual Robot Environmental Platform with Robot Operating
+System for Real-time Simulation of A Robot. In SICE.
+[194] J. Platt and K. Ricks. 2022. Comparative analysis of ros-unity3d and ros-gazebo for mobile ground robot simulation.
+J. Intell. Robot. Syst. 106, 4 (2022).
+[195] J. Poncela and M. Aguayo-Torres. 2013. A framework for testing of wireless underwater robots. Wireless Personal
+Communications 70, 3 (2013).
+[196] P. K. Pook and C. K. DeBolt. 1999. Test Bed Robot Development for Cooperative Submunitions Clearance. IJRR 18, 7
+(1999).
+[197] D. Powell, J. Arlat, H. N. Chu, F. Ingrand, and M.-O. Killijian. 2012. Testing the Input Timing Robustness of Real-Time
+Control Software for Autonomous Systems. In EDCC.
+[198] M. Proetzsch, F. Zimmermann, R. Eschbach, J. Kloos, and K. Berns. 2010. A Systematic Testing Approach for
+Autonomous Mobile Robots Using Domain-Specific Languages. In KI.
+[199] G. Punzo, C. MacLeod, K. Baumanis, R. Summan, G. Dobie, G. Pierce, and M. Macdonald. 2019. Bipartite guidance,
+navigation and control architecture for autonomous aerial inspections under safety constraints. J. Intell. Robot. Syst.
+95, 3 (2019).
+[200] R. Queiroz, T. Berger, and K. Czarnecki. 2019. GeoScenario: An open DSL for autonomous driving scenario representation. In IV.
+[201] R. Queiroz, D. Sharma, R. Caldas, K. Czarnecki, S. García, T. Berger, and P. Pelliccione. 2024. A Driver-Vehicle Model
+for ADS Scenario-Based Testing. T-ITS 25, 8 (2024).
+[202] M. Quigley, B. Gerkey, K. Conley, J. Faust, T. Foote, J. Leibs, E. Berger, R. Wheeler, and A. Ng. 2009. ROS: An
+Open-Source Robot Operating System. ICRA Workshop Open Source Softw. 3, 3.2 (2009).
+[203] I. Reithner, M. Papa, M. Aburaia, W. Wöber, and C. Ambros. 2021. Analysis Of The Interaction Between Safety And
+Security Demonstrated On A Mobile Robot And A Production Network.. In DAAAM Int. Symp.
+[204] C. Robert, J. Guiochet, and H. Waeselynck. 2020. Testing a Non-Deterministic Robot in Simulation - How Many
+Repeated Runs?. In IRC.
+[205] C. Robert, T. Sotiropoulos, H. Waeselynck, J. Guiochet, and S. Vernhes. 2020. The Virtual Lands of Oz: Testing an
+Agribot in Simulation. EMSE 25, 3 (2020).
+[206] A. Rodic, M. Jovanovic, S. Popic, and G. Mester. 2011. Scalable experimental platform for research, development and
+testing of networked robotic systems in informationally structured environments experimental testbed station for
+wireless robot-sensor networks.
+[207] ROS 2 Documentation. [n. d.]. Testing. Accessed: 2025-06-18.
+[208] ROS Wiki. [n. d.]. Automatic Testing with ROS. Accessed: 2025-06-18.
+[209] M. D. Rosa, S. Goldstein, P. Lee, J. Campbell, and P. Pillai. 2008. Distributed Watchpoints: Debugging Large Modular
+Robot Systems. IJRR 27, 3-4 (2008).
+[210] N. B. Ruparelia. 2010. Software development lifecycle models. Softw. Eng. Notes 35, 3 (2010).
+[211] A. Sadek, G. Bono, B. Chidlovskii, and C. Wolf. 2022. An in-depth experimental study of sensor usage and visual
+reasoning of robots navigating in real environments. In ICRA.
+[212] O. Sadka, J. Giron, D. Friedman, O. Zuckerman, and H. Erel. 2020. Virtual-reality as a Simulation Tool for Nonhumanoid Social Robots. In CHI.
+[213] F. Saglietti and M. Meitner. 2016. Model-driven Structural and Statistical Testing of Robot Cooperation and Reconfiguration. In MORSE.
+[214] A. Santos, A. Cunha, and N. Macedo. 2018. Property-Based Testing for the Robot Operating System. In A-TEST.
+[215] A. Santos, A. Cunha, and N. Macedo. 2021. The High-Assurance ROS Framework. In RoSE.
+[216] A. Santos, A. Cunha, and N. Macedo. 2022. Schema-guided testing of message-oriented systems. ENASE.
+[217] M. G. D. Santos, F. Petrillo, S. Hallé, and Y.-G. Guéhéneuc. 2022. An approach to apply Automated Acceptance Testing
+for Industrial Robotic Systems. In IRC.
+[218] A. Sarkar and K. Czamecki. 2019. A behavior driven approach for sampling rare event situations for autonomous
+vehicles. In IROS.
+
+34
+
+Chur et al.
+
+[219] D. Sartori, F. Quagliotti, M. J. Rutherford, and K. P. Valavanis. 2014. Implementation and testing of a backstepping
+controller autopilot for fixed-wing UAVs. 76, 3 (2014).
+[220] L. V. Sartori, J. Guiochet, H. Waeselynck, A. A. B. Galvan, S. Hébert-Vernhes, and M. Albert. 2022. Integration of test
+generation into simulation-based platforms: an experience report. In AST.
+[221] I. Satoh. 2019. Developing and Testing Networked Software for Moving Robots.. In ENASE.
+[222] F. A. Schiegg, J. Krost, S. Jesenski, and J. Frye. 2019. A Novel Simulation Framework for the Design and Testing of
+Advanced Driver Assistance Systems. In VTC.
+[223] C. Schlegel, T. Haßler, A. Lotz, and A. Steck. 2009. Robotic software systems: From code-driven to model-driven
+designs. In ICAR.
+[224] C. Schlegel, A. Steck, D. Brugali, and A. Knoll. 2010. Design abstraction and processes in robotics: From code-driven
+to model-driven engineering. In SIMPAR.
+[225] M. Seleckỳ, J. Faigl, and M. Rollo. 2019. Analysis of using mixed reality simulations for incremental development of
+multi-uav systems. J. Intell. Robot. Syst. 95, 1 (2019).
+[226] H. Seyyedhasani, C. Peng, W.-j. Jang, and S. G. Vougioukas. 2020. Collaboration of human pickers and croptransporting robots during harvesting–Part II: Simulator evaluation and robot-scheduling case-study. Comput.
+Electron. Agric. 172 (2020).
+[227] H. Seyyedhasani, C. Peng, W. jiunn Jang, and S. G. Vougioukas. 2020. Collaboration of human pickers and croptransporting robots during harvesting – Part I: Model and simulator development. Comput. Electron. Agric. 172
+(2020).
+[228] D. A. Shell and J. M. O’Kane. 2020. Reality as a simulation of reality: robot illusions, fundamental limits, and a
+physical demonstration. In ICRA.
+[229] Y.-J. Shin, E. Cho, H. Kim, and D.-H. Bae. 2022. Hands-On Field Operational Test Dataset of a Multi-Controller CPS:
+A Modeled Case Study on Autonomous Driving. In SoSE.
+[230] A. Sibilska-Mroziewicz, J. Możaryn, A. Hameed, M. M. Fernández, and A. Ordys. 2022. Framework for simulation-based
+control design evaluation for a snake robot as an example of a multibody robotic system. 55, 4 (2022).
+[231] K. Sim, J. H. Yi, and H. Cho. 2023. SMINER: Detecting Unrestricted and Misimplemented Behaviors of Software
+Systems Based on Unit Test Cases. CMC 75, 2 (2023).
+[232] Ł. Sobczak, K. Filus, J. Domańska, and A. Domański. 2022. Building a Real-Time Testing Platform for Unmanned
+Ground Vehicles with UDP Bridge. Sensors 22, 21 (2022).
+[233] S. O. Sohail, A. Mitrevski, N. Hochgeschwender, and P. G. Ploger. 2021. Property-Based Testing in Simulation for
+Verifying Robot Action Execution in Tabletop Manipulation. In ECMR.
+[234] S. O. Sohail, S. Schneider, and N. Hochgeschwender. 2023. Automated Testing of Standard Conformance for Robots.
+In CASE.
+[235] Q. Song, E. Engström, and P. Runeson. 2021. Concepts in Testing of Autonomous Systems: Academic Literature and
+Industry Practice. In WAIN.
+[236] T. Sotiropoulos, G. Guiochet, I. Ingrand, and W. Waeselynck. 2016. Virtual Worlds for Testing Robot Navigation: A
+Study on the Difficulty Level. In EDCC.
+[237] T. Sotiropoulos, H. Waeselynck, J. Guiochet, and F. Ingrand. 2017. Can Robot Navigation Bugs Be Found in Simulation?
+An Exploratory Study. In QRS.
+[238] J. Straub and J. Huber. 2013. A Characterization of the Utility of Using Artificial Intelligence to Test Two Artificial
+Intelligence Systems. Computers 2, 2 (2013).
+[239] A. Suarez, H. Romero, R. Salmoral, J. A. Acosta, J. Zambrano, and A. Ollero. 2021. Experimental Evaluation of Aerial
+Manipulation Robot for the Installation of Clip Type Bird Diverters: Outdoor Flight Tests. In AIRPHARO.
+[240] V. SunSpiral, D. Wheeler, D. Chavez-Clemente, and D. Mittman. 2012. Development and field testing of the FootFall
+planning system for the ATHLETE robots. JFR 29, 3 (2012).
+[241] S. Swanborn and I. Malavolta. 2021. Robot Runner: A Tool for Automatically Executing Experiments on Robotics
+Software. In ICSE Companion Proc.
+[242] A. Sweet, G. Gorospe, M. Daigle, E. Balaban, I. Roychoudhury, S. Narasimhan, et al. 2014. Demonstration of
+prognostics-enabled decision making algorithms on a hardware mobile robot test platform. In PHM Conf.
+[243] M. Tanaka, K. Kon, M. Nakajima, N. Matsumoto, S. Fukumura, K. Fukui, H. Sawabe, M. Fujita, and K. Tadakuma. 2020.
+Development and field test of the articulated mobile robot T2 Snake-4 for plant disaster prevention. AR 34, 2 (2020).
+[244] L. Tang, E. Hettler, B. Zhang, and J. DeCastro. 2011. A testbed for real-time autonomous vehicle PHM and contingency
+management applications. In PHM Conf.
+[245] S. Tang, G. Liu, Z. Lin, X. Li, and M. Pan. 2020. A Test Procedure Optimization Method for an Industrial Robot Servo
+System on an Integrated Testing Platform. Sfi. S. Sci. C. 2020, 1 (2020).
+[246] S. Teixeira, R. Arrais, and G. Veiga. 2021. Cloud Simulation for Continuous Integration and Deployment in Robotics.
+In INDIN.
+
+Before Autonomy Takes Control: Software Testing in Robotics
+
+35
+
+[247] C. S. Timperley, A. Afzal, D. S. Katz, J. M. Hernandez, and C. Le Goues. 2018. Crashing Simulated Planes Is Cheap:
+Can Simulation Detect Robotics Bugs Early?. In ICST.
+[248] E. Torta, R. H. Cuijpers, J. F. Juola, and D. Van Der Pol. 2012. Modeling and testing proxemic behavior for humanoid
+robots. 9, 04 (2012).
+[249] N. Totev. 2021. Testing Robotic Systems: Case Study. In ISGT (CEUR Workshop Proc., Vol. 2933).
+[250] W. Touzout, D. Benazzouz, and Y. Benmoussa. 2022. Mobile robot energy modelling integrated into ros and gazebobased simulation environment. Mechatron. Syst. Control. 50, 2 (2022).
+[251] T. Verdu, N. Maury, P. Narvor, F. Seguin, G. Roberts, F. Couvreux, G. Cayez, M. Bronz, G. Hattenberger, and S. Lacroix.
+2020. Experimental flights of adaptive patterns for cloud exploration with UAVs. In IROS.
+[252] B. Vieira, R. Severino, E. V. Filho, A. Koubaa, and E. Tovar. 2019. COPADRIVe - A Realistic Simulation Framework for
+Cooperative Autonomous Driving Applications. In ICCVE.
+[253] N. I. Vitzilaios and N. C. Tsourveloudis. 2008. Altitude Control Of Small Helicopters Using A Prototype Test Bed. In
+ICINCO.
+[254] N. I. Vitzilaios and N. C. Tsourveloudis. 2009. An experimental test bed for small unmanned helicopters. J. Intell.
+Robot. Syst. 54, 5 (2009).
+[255] B. Wang, R. Wang, and H. Song. 2022. Toward the trustworthiness of industrial robotics using differential fuzz testing.
+IEEE Trans. Ind. Informat. 19, 3 (2022).
+[256] C. Wang, Y. C. Tok, R. Poolat, S. Chattopadhyay, and M. R. Elara. 2021. How to secure autonomous mobile robots?
+An approach with fuzzing, detection and mitigation. J. of Systems Architecture 112 (2021).
+[257] S. Wang. 2020. Reliability Engineering for Long-term Deployment of Autonomous Service Robots. Ph. D. Dissertation.
+[258] A. Wąsowski and T. Berger. 2023. Domain-Specific Languages. Springer.
+[259] M. Watanabe, Y. Ozawa, K. Takahashi, T. Kimura, K. Tadakuma, G. Marafioti, and S. Tadokoro. 2022. Hardware
+Design and Tests of Two-Wheeled Robot Platform for Searching Survivors in Debris Cones. In SSRR.
+[260] M. Webster, D. Western, D. Araiza-Illan, C. Dixon, K. Eder, M. Fisher, and A. G. Pipe. 2020. A corroborative approach
+to verification and validation of human–robot teams. IJRR 39, 1 (2020).
+[261] H. Wei, J. Timmis, and R. Alexander. 2017. Evolving test environments to identify faults in swarm robotics algorithms.
+In CEC.
+[262] V. K. Weinstein and S. M. LaValle. 2024. Equivalent Environments and Covering Spaces for Robots. In ESIAM.
+[263] B. A. Weiss and L. C. Schmidt. 2012. Multi-relationship evaluation design: modeling an automatic test plan generator.
+In PerMIS.
+[264] B. Weng, G. A. Castillo, W. Zhang, and A. Hereid. 2022. On safety testing, validation, and characterization with
+scenario-sampling: A case study of legged robots. In IROS.
+[265] D. Wettergreen, S. Moreland, K. Skonieczny, D. Jonak, D. Kohanbash, and J. Teza. 2010. Design and field experimentation of a prototype Lunar prospector. IJRR 29, 12 (2010).
+[266] J. Wienke, D. Wigand, N. Koster, and S. Wrede. 2018. Model-Based Performance Testing for Robotics Software
+Components. In IRC.
+[267] J. Wienke and S. Wrede. 2017. Performance Regression Testing and Run-Time Verification of Components in Robotics
+Systems. AR 31, 22 (2017).
+[268] D. B. Wilson, A. Goktogan, and S. Sukkarieh. 2012. UAV rendezvous: From concept to flight test. In ACRA.
+[269] P. Wolf, T. Groll, S. Hemer, and K. Berns. 2020. Evolution of Robotic Simulators: Using UE 4 to Enable Real-World
+Quality Testing of Complex Autonomous Robots in Unstructured Environments. In SIMULTECH.
+[270] T. Woodlief, S. Elbaum, and K. Sullivan. 2021. Fuzzing Mobile Robot Environments for Fast Automated Crash
+Detection. In ICRA.
+[271] K.-T. Xie, J.-J. Bai, Y.-H. Zou, and Y.-P. Wang. 2022. ROZZ: Property-based Fuzzing for Robotic Programs in ROS. In
+ICRA.
+[272] Y. Xiong, Y. Ge, L. Grimstad, and P. J. From. 2020. An autonomous strawberry-harvesting robot: Design, development,
+integration, and field evaluation. JFR 37, 2 (2020).
+[273] Y. Xiong, C. Peng, L. Grimstad, P. J. From, and V. Isler. 2019. Development and field evaluation of a strawberry
+harvesting robot with a cable-driven gripper. Comput. Electron. Agric. 157 (2019).
+[274] T. Xu, D. Wang, Z. Xiao, C. Chu, and W. Zhang. 2021. A four-level test system for evaluating pavement compaction
+performance of autonomous articulated vehicles. IJARS 18, 1 (2021).
+[275] S. Yoon and R. Bostelman. 2019. Analysis of Automatic through Autonomous - Unmanned Ground Vehicles (A-UGVs)
+Towards Performance Standards. In RoSE.
+[276] S. N. Yu, S. Y. Lee, C. S. Han, K. Y. Lee, and S. H. Lee. 2007. Development of the curtain wall installation robot:
+Performance and efficiency tests at a construction site. Auton. Robots 22, 3 (2007).
+[277] O. Zendel, W. Herzner, and M. Murschitz. 2013. VITRO - Model based vision testing for robustness. In ISR.
+
+36
+
+Chur et al.
+
+[278] J. Zenzeri, D. De Santis, V. Mohan, M. Casadio, and P. Morasso. 2013. Using the Functional Reach Test for Probing
+the Static Stability of Bipedal Standing in Humanoid Robots Based on the Passive Motion Paradigm. J. of Robotics
+2013, 1 (2013).
+[279] J. Zhang, Z. Zheng, B. Yin, K. Qiu, and Y. Liu. 2019. Testing Graph Searching Based Path Planning Algorithms by
+Metamorphic Testing. In PRDC.
+[280] H. Zhou, S. Zhang, J. Zhang, C. Zhang, S. Wang, Y. Zhai, and W. Li. 2022. Design, development, and field evaluation
+of a rubber tapping robot. JFR 39, 1 (2022).
+[281] M. R. Zofka, L. Töttel, M. Zipfl, M. Heinrich, T. Fleck, P. Schulz, and J. M. Zöllner. 2020. Pushing ROS towards the
+Dark Side: A ROS-based Co-Simulation Architecture for Mixed-Reality Test Systems for Autonomous Vehicles. In
+MFI.
+
+

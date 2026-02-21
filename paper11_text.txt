@@ -1,0 +1,912 @@
+Repeatable and Reliable Efforts of Accelerated
+Risk Assessment in Robot Testing
+Linda Capito1 , Guillermo A. Castillo2 , and Bowen Weng3
+
+arXiv:2405.20013v2 [cs.RO] 6 Sep 2024
+
+1
+
+Transportation Research Center Inc., East Liberty OH 43319, USA
+capitol@trcpg.com
+2
+The Ohio State University, Columbus OH 43210 USA
+castillomartinez.2@osu.edu
+3
+Iowa State University, Ames IA 50011, USA bweng@iastate.edu
+
+Abstract. Risk assessment of a robot in controlled environments, such
+as laboratories and proving grounds, is a common means to assess, certify, validate, verify, and characterize the robots’ safety performance before, during, and even after their commercialization in the real-world.
+A standard testing program that acquires the risk estimate is expected
+to be (i) repeatable, such that it obtains similar risk assessments of the
+same testing subject among multiple trials or attempts with the similar testing effort by different stakeholders, and (ii) reliable against a
+variety of testing subjects produced by different vendors and manufacturers. Both repeatability and reliability are fundamental and crucial
+for a testing algorithm’s validity, fairness, and practical feasibility, especially for standardization. However, these properties are rarely satisfied or ensured, especially as the subject robots become more complex,
+uncertain, and varied. This issue was present in traditional risk assessments through Monte-Carlo sampling, and remains a bottleneck for the
+recent accelerated risk assessment methods, primarily those using importance sampling. This study aims to enhance existing accelerated testing
+frameworks by proposing a new algorithm that provably integrates repeatability and reliability with the already established formality and efficiency. It also features demonstrations assessing the risk of instability
+from frontal impacts, initiated by push-over disturbances on a controlled
+inverted pendulum and a 7-DoF planar bipedal robot Rabbit managed
+by various control algorithms.
+
+1
+
+Introduction
+
+The repeatability [24,9], also known as reproducibility [25,18] and replicability [8],
+is a commonly observed term across a variety of disciplines and applications.
+Repeatability of measurements refers to “the variation in repeat measurements
+made on the same subject under identical conditions” [27]. In the context of
+testing, such a measurement can be very complex, involving not only the metric
+applied to the intermediate testing results for performance interpretation, but
+also the strategies of exploring states and actions to obtain the initial results.
+This makes the measurement an algorithm, or a testing algorithm. Within the
+
+2
+
+Capito et al.
+
+context of standard testing, repeatability is thus characterized as the capability
+to achieve similar testing outcomes across multiple trials or attempts of the same
+testing algorithm against the same subject.
+Reliability, on the other hand, is the characterization of the testing algorithm’s consistent utility across a variety of testing subjects. It partially relies
+on the algorithm being repeatable in the first place, but it embodies other properties, such as the expectation for the testing efforts to remain bounded and
+fairness concerns among a diverse set of subject systems being tested.
+Note both terms—repeatability and reliability—have been used in different
+scientific disciplines and research fields, which may not share the same concerns
+and meanings. This work primarily focuses on the standard testing of robots;
+hence, these terminologies are specifically adopted and formally defined for this
+context in Section 2.
+From the perspective of standardized testing, which is highly valued by thirdparty entities such as regulatory and standard organizations, the repeatability
+and reliability of a testing algorithm is crucial to ensuring the validity, fairness,
+and feasibility of a testing program. Moreover, these properties must be established as a priori knowledge at the design phase before the execution of any
+testing algorithm. Consequently, they are expected to be provable properties
+rather than empirical demonstrations.
+1.1
+
+Accelerated testing for risk estimate
+
+In this paper (and many standard testing literature [35,14]), “risk” is considered
+as the probability of the occurrence of a specific set of undesirable events (e.g.,
+collision and falling over) subject to a given target distribution. At a high level,
+a testing algorithm aimed at risk estimation operates as a “statistical query”
+algorithm [11] that explores states and actions in a Monte-Carlo manner to
+experimentally determine the failure probability of the testing subject. This
+approach is frequently seen as cumbersome because it demands a substantial
+number of samples [22]. This requirement becomes particularly pronounced in
+safety performance testing, where instances of failure tend to happen with low
+probability, making it a challenging and sample-intensive process.
+Motivated by this difficulty, the concept of importance sampling, along with
+its various adaptations, has shown promising performance for safety testing of
+Automated Driving Systems (ADS) [7,6], Advanced Driver Assistant Systems
+(ADAS) [35,34], general software [17], to name a few.
+However, for a sampling based testing algorithm—whether oriented towards
+importance sampling or adhering to a nominal distribution—the challenges of
+ensuring repeatability and reliability become amplified. This phenomenon is
+demonstrated in Fig. 1, where we extend the original implementation [23] of
+an importance sampling inspired ADS testing proposal [15] to repeated trials
+against different subject driving algorithms. The proposal in [15] is referred to
+as Naturalistic and Adversarial Driving Environment (NADE). In Fig. 1a, 100
+repeated trials of the default implementation of NADE lead to 100 different
+risk estimates of AV2, the subject vehicle being tested (original implementation
+
+Repeatable and Reliable Efforts of Accelerated Risk Assessment
+
+Risk
+
+1e 7
+
+sr = 0.3
+
+AV2
+
+4
+2
+
+sr = 0.3
+
+AV3
+AV4
+
+(a)
+
+1e 7
+
+Risk
+
+1.00
+0.75
+0.50
+0.25
+0.00
+
+(b)
+sr = 0.2
+
+sr = 0.2 0.75
+
+2
+
+AV3
+AV4
+
+AV2 0.50
+0.25
+
+1
+0k
+
+20k
+
+40k
+
+Sample Size
+
+3
+
+60k
+
+(c)
+
+80k
+
+0
+
+1000
+
+2000
+
+Sample Size
+
+3000
+
+4000
+
+(d)
+
+Fig. 1: The repeatability and reliability issues of NADE, an importance sampling inspired ADS risk assessment algorithm [15], revealed through an extended
+re-implementation of the open-source code [23]. Overall, three different ADS
+algorithms are tested, including AV2 (a default subject from the original proposal [15]) and two customized algorithms referred to as AV3 and AV4. The
+hyper-parameter sr is a threshold value for the relative half-width of the risk
+estimate, which is closely related to a widely adopted empirical termination condition for importance-sampling based testing algorithms (see Section 2 for more
+details).
+from [15]), with significantly different testing efforts highlighted by the range of
+sample sizes. This lack of repeatability is not confined to a single set of hyperparameters (e.g., see Fig. 1c) or to AV2 alone. Similar inconsistencies in both
+testing effort and risk estimation were observed when testing additional vehicle algorithms, referred to as AV3 and AV4 as depicted in Fig. 1b and Fig. 1d.
+Note both AV3 and AV4 are customized policies following different behavioral
+probability distributions of selecting driving actions. They are also dramatically
+different from (generally worse than) AV2.
+Moreover, as the testing subject changes from AV2 to AV3 and AV4, the
+overall testing effort significantly changes, with the maximum sample size decreasing from nearly 90,000 tests to about 4,000. This means testing different
+subjects could result in significantly different testing efforts, and the difference
+is not foreseeable before the execution of the tests following the traditional approach. Such discrepancies, evident in the referenced figures, signal a significant
+reliability challenge for safety testing algorithms.
+Remark 1. This study focuses on importance sampling based testing algorithms.
+While other testing algorithms for falsification [21,1], verification [10,20], and
+validation [19,30] may share similar concerns of repeatability and reliability,
+they are out of the scope of this paper.
+1.2
+
+Main Contributions
+
+Inspired by the aforementioned issues, this work seeks to present, to the best
+of the authors’ knowledge, the first formal study on repeatable and reliable
+accelerated risk assessment algorithms using importance sampling techniques.
+
+4
+
+Capito et al.
+
+Motivated by works on reproducible learning algorithms [18] and sample size
+analyses of importance sampling [4], we propose a risk assessment algorithm
+(Algorithm 3 in Section 3) that (i) provides an unbiased risk estimate with
+high accuracy and high probability, contingent upon a predefined and finite
+number of samples across a set of testing subjects (reliability), and (ii) obtains
+the same risk estimate with high probability across multiple testing attempts
+(repeatability). These properties are substantiated under certain theoretically
+sound and practically attainable conditions.
+It is also important to note that the procedure described in Section 2.4 is
+repeatable and reliable, and to the best of our knowledge, has not yet been
+explored in the testing literature. However, it directly extends the repeatable
+statistical query algorithm discussed in [18], hence is not considered as a main
+proposal. More importantly, it has limitations that fail to take advantage of the
+distribution dependent nature of importance sampling, which will be addressed
+by the main proposal (i.e., Algorithm 3) presented in Section 3. The empirical
+comparison between the main proposal and this direct extension from [18] is also
+presented in Fig. 4 (Section 4).
+The proposed algorithms are initially showcased through a pendulum pushover task, which facilitates ablation studies due to the availability of groundtruth outcomes. This example also directly relates to real-world scenarios, such as
+push-over disturbance rejection tests in legged robots, as described in [32,33,31].
+This is illustrated in the second case study, which examines the risk of falling
+over in a 7-DoF (Degree-of-Freedom) planar bipedal robot Rabbit controlled by
+model-based [16] and learning-oriented locomotion approaches [2].
+
+2
+
+Preliminaries and Problem Formulation
+
+Notation: The set of real and positive real numbers are denoted by R and R>0
+respectively. Z denotes the set of all positive integers and ZN = {1, . . . , N }. B
+denotes the set {0,1}. The ℓ2 -norm is denoted by ∥·∥. If X is a set, |X| is its
+cardinality. If x is a scalar in R, |x| = ∥x∥1 denotes its absolute value. The sign
+function is defined as sgn(x) = 1 if x ≥ 0 else 0. The Kronecker delta function
+is defined as δi,j = 1 if i = j else δi,j = 0.
+2.1
+
+The testing system
+
+The notion of testing fundamentally admits a control system formulation as
+s(t + 1) = f (s(t), u(t); ω(t)).
+
+(1)
+
+The state s ∈ S ⊂ Rn includes the characterization of all observable properties of
+all testing participants and environmental conditions, such as a vehicle’s position,
+velocity, and the weather condition. The testing action u ∈ U ⊂ Rm denotes the
+controllable factors of the testing system. For the inverted pendulum push-over
+tests (Section 4), u could denote the contact point, magnitude and direction
+
+Repeatable and Reliable Efforts of Accelerated Risk Assessment
+
+5
+
+of the push-over disturbance. For vehicle collision avoidance tests (e.g., Fig. 1),
+u typically represents the behaviors of other traffic participants such as a lead
+vehicle or a crossing pedestrian. Finally, ω ∈ W represents the disturbances and
+uncertainties (e.g., wind speed and road friction). Note S S×U ×W represents the
+set of all testing systems (including different testing subjects, such as two vehicles
+with different makes and models or the same vehicle with different software
+versions).
+The execution of a test always starts from a certain initialization state s(0) ∈
+S, and propagates with a certain scheme that determines the testing action u(t).
+Furthermore, the testing action can be propagated via two distinct methods,
+namely the open-loop and the feedback approaches. The open-loop approach
+presents a finite sequence of ξ actions ū = {u(t)}t∈Zξ , whereas the feedback
+approach determines the testing action based on instantaneous state feedback
+as u(t) = π(s(t)), where π is the policy mapping states to actions.
+2.2
+
+Sampling-based risk estimate
+
+A testing algorithm for risk estimation T E establishes a strategy that explores
+samples of testing initialization states s0 and testing actions ū, collects trajectories of states T ⊂ S ξ per the testing system dynamics (1), analyzes the risky
+outcome (e.g., collision or non-collision) with C ⊂ Rn representing the set of
+unsafe states, and terminates based on a specific criterion T : S Z×ξ → B (that
+takes all states collected from all tests as the input). In this paper (and the general practice of risk assessment testing algorithms), this termination condition
+is triggered either by reaching a predefined number of collected trajectories or
+by other indicators of the convergence of the risk estimate.
+In the open-loop testing configuration, the state initialization follows a certain probability distribution ps over the sample space S. Similarly, the open-loop
+actions are determined by the distribution pu over the action space U ξ . Since the
+samples of states and actions are independent, one can denote p(x) = p(s0 , ū) =
+ps (s0 ) · pu (ū) for some s0 and ū. Consequently, the feedback testing policy represents a particular case of this general characterization, integrating the testing
+system dynamics as described in (1), leading to p(x) = ps (s0 ). The above steps
+are formally described in Algorithm 1.
+
+Algorithm 1 T E(X, p, ξ, T , C, f )
+1: Given: X, p, ξ, T , C, f
+2: Initialize: i = 1, T = ∅
+3: While T (T ) = 0:
+4:
+(s0 , ū)i = xi ∼ p(X)
+5:
+Collect
+ Pstate trajectory Ti through
+ f (1)
+i
+6:
+r=
+j=1 (1 − δTi ∩C,∅ ) · ps (xj ) /i
+7:
+T.append(Ti ), i+=1
+8: Output: ri
+
+6
+
+Capito et al.
+
+The distribution p over the sample space X = S ×U ξ is commonly referred to
+as the nominal distribution (or target distribution). This distribution represents
+the probability of disturbances, uncertainties, and controllable changes within
+the context for which the risk estimate is sought. In the vehicle testing context,
+it is often characterized as a naturalistic driving model learned from large-scale
+real-world human driver data [15,14].
+
+Algorithm 2 T E IS (X, p, q, ξ, T , C, f )
+1: Given: X, p, q, ξ, T , C, f
+2: Initialize: i = 1, T = ∅
+3: While T (T ) = 0:
+4:
+(s0 , ū)i = xi ∼ q(X)
+5:
+Collect
+ Pstate trajectory Ti through f (1)
+i
+6:
+r=
+j=1 (1 − δTj ∩C,∅ ) · p(xj )/q(xj ) /i
+7:
+T.append(Ti ), i+=1
+8: Output: ri
+
+Note that achieving a risk estimate via Algorithm 1 in a Monte-Carlo manner
+often requires a significant amount of tests. This demand is largely due to the low
+probability of having Ti ∩ C ̸= ∅ (i.e., a failure test), a phenomenon variously described as long-tail event, corner case, rare event, and curse-of-rarity [22]. To handle these low-probability events, many testing algorithms employ importancesampling, adopting a structure similar to that presented in Algorithm 2.
+The distribution q is referred to as the importance distribution, specifically
+designed to bias the exploration towards state-action pairs associated with higher
+risk levels. Considering that the underlying ground-truth collision rate is r∗ , it
+has been shown theoretically and practically that both algorithms can provide
+an unbiased estimate of r∗ . That is, suppose the termination condition requires
+a sufficiently large number of n testing trajectories to be collected, i.e. with
+T (T ) = δsgn(|T |−n),1 , limn→∞ |T E(·) − r∗ | = 0 and limn→∞ |T E IS (·) − r∗ | = 0.
+In theory, the minimum number of tests required for the above two algorithms
+depends on a few given parameters. Among those that are generally configurable
+(e.g., confidence level and desired accuracy), the variance of the risk estimates
+fundamentally requires the analytical knowledge of f , which is not attainable in
+real-world applications [29,26]. In practice, the termination condition T is commonly implemented as a “runtime” empirical observer of the relative half-width
+(RHW) of the estimations w.r.t. a predetermined threshold sr ∈ R>0 supplied
+with a certain confidence interval [34,13,15,14]. For a sufficiently large n or for a
+sufficiently small RHW threshold sr , both algorithms are expected to “converge”
+to the r∗ asymptotically. Note this only guarantees the probabilistic accuracy of
+the testing algorithm rather than the repeatability of the testing algorithm. That
+is, one has an estimate that is statistically close to r∗ , but one does not have
+the same estimate with high probability among multiple attempts of the same
+
+Repeatable and Reliable Efforts of Accelerated Risk Assessment
+
+7
+
+algorithm with the same f and other hyper-parameters. As a result, they are
+not β-repeatable per Definition 1 to be presented in the next section.
+Moreover, the variance-based criterion and RHW form only a necessary condition for good performance. The threshold sr is typically fixed for all testing
+attempts and testing subjects. When RHW is used as the basis of a runtime
+termination observer, one could end up with multiple different risk estimates,
+all satisfying the given threshold (i.e. the repeatability problem). More importantly, these different estimates could come from substantially different testing
+efforts. The number of tests required could also fluctuate widely as one tests
+different functions f ∈ S S×U ×W . This variability introduces further complications, as there is no clear way to anticipate the extent of testing efforts or their
+variability across different test subjects. As a result, the previously mentioned
+two algorithms fail to meet the criteria to be γ-reliable per Definition 2 to be
+presented in the next section.
+2.3
+
+Repeatable & reliable risk estimate
+
+To formally address the repeatability and reliability issues of sampling-based
+risk assessment testing algorithms, the following definitions of β-Repeatability
+and γ-Reliability are presented with respect to the conceptual discussions mentioned above. Definition 1 is adapted from the literature of reproducible learning
+algorithms [18].
+Definition 1. [β-Repeatability] A sampling-based risk-estimate testing algorithm T E (e.g. Algorithm 1 and Algorithm 2) is β-repeatable if for some β ∈
+(0, 1) and any two executions of the same algorithm with all other configurations
+following the same level of randomness, T E i , T E j and i ̸= j,
+P(T E i (·) = T E j (·)) ≥ 1 − β.
+
+(2)
+
+While a β-repeatable algorithm is often defined for a fixed testing subject revealed through the specifically given f , the reliability property extends the study
+to broader range of subject systems.
+Definition 2. [γ-Reliability] Let Tjk denote the set of state trajectories collected from the j-th execution of a testing algorithm, T E j , with a certain testing
+system fk ∈ S S×U ×W . A sampling-based risk-estimate testing algorithm T E (e.g.
+Algorithm 1 and Algorithm 2) is γ-reliable if, with all other configurations following the same level of randomness, it is β-repeatable for some β ∈ (0, 1), and
+there exists γ ∈ Z, F ⊂ S S×U ×W , and
+∀fk ∈ F, ∀j ∈ Z, |Tjk | ≤ γ
+
+(3)
+
+Note that the β-repeatability is a prerequisite of the γ-reliability. However, while
+β-repeatability mostly defines a lower bound on the expected testing efforts to
+guarantee the desired properties (as will be shown in Theorem 1), γ-reliability
+conversely sets an upper bound on the testing efforts for all possible testing
+subjects.
+
+8
+
+2.4
+
+Capito et al.
+
+A direct adaptation of reproducible statistical query
+
+This section concludes with a direct adaptation of the reproducible statistical query [18] to make a β-repeatable and γ-reliable risk assessment algorithm.
+Though, to the best of our knowledge, the specific implementation of this approach has not been found in the literature of testing, the adaptation is straightforward from “reproducible learning” [18], and the principles revealed by this
+adaptation also support the main proposal, as discussed in Section 3.
+Consider a risk estimation algorithm (e.g., Algorithm 1 and Algorithm 2)
+with the estimated risk r ∈ [0, 1] as the output. The key idea inspired by [18] is
+to split the output set of risk estimate, [0, 1], into multiple intervals of α resolution. Instead of directly returning the original risk estimate as the output, the
+algorithm returns the median of each interval that contains the original estimate.
+Naturally, the selection of α significantly influences the output. To mitigate this
+sensitivity, the proposed algorithm statistically determines the resolution α0 for
+the first interval, [0, α0 ], by uniformly sampling α0 from the range [0, α]. The
+rest of the intervals are unchanged. This modification lays the groundwork for a
+probabilistically ensured repeatability property.
+Specifically, applying the above procedure to the output of Algorithm 1 or
+Algorithm 2, with probability 1 − β, it produces consistent risk estimates (repeatability), and with probability 1 − ϵ (ϵ ∈ (0, 1)), that estimation error will be
+confined within τ > 0 in the ℓ1 -norm. Moreover, the above properties are suffi(2/ϵ)
+ciently guaranteed with a total of 2τ4 2log
+(β−2ϵ)2 (by Theorem 2.3 in [18]) sampled
+tests (reliability).
+However, note the properties are ensured without any dependencies upon the
+sampling distributions p and q. This independence from the sampling distributions is a fundamental property embedded in the original reproducible learning
+proposal [18]. As a result, different sampling distributions do not affect performance outcomes. This insight serves as the foundation for the development of
+Algorithm 3 in the following section.
+
+3
+
+Main Proposal
+
+This section presents a provably repeatable and reliable risk assessment testing algorithms specifically for the class of importance-sampling based accelerated risk assessment algorithms. The repeatability property draws techniques
+revealed in Section 2.4 adapted from [18]. The reliability property leverages the
+analysis of sample sizes in importance sampling [4]. Combining them together,
+one overlays the desired repeatability and reliability properties on the already
+achieved accuracy and efficiency of a typical importance-sampling based testing
+algorithm.
+3.1
+
+The main algorithm, theorem, and proof
+
+The main algorithm is given as Algorithm 3, which holds the repeatability and
+reliability property revealed through Theorem 1.
+
+Repeatable and Reliable Efforts of Accelerated Risk Assessment
+
+9
+
+Algorithm 3 T E IS (X, ξ, C, f, β, τ, cr , p, q, r̄)
+1: Given: X, ξ, C, f, β, τ, cr , p, q, r̄
+2τ
+2: α = β+1
+3: α0 ∼ U ([0, α])
+4: c=0
+r 
+
+c
+βτ
+−4
+5: While r̄e
++ 2r̄ P log p(x)
+> D(p || q) + 2c > β+1
+:
+q(x)
+6:
+c = c + cr
+7: Let n = eD(p||q)+c and T (T ) = δsgn(|T |−n),1
+8: r = T E IS (X, p, q, ξ, T , C, f )
+9: If r ≤ α0
+10:
+Output: α20
+11: Else:
+12:
+Output: α2 + α · round((r − α0 )/α)
+
+Theorem 1. Given τ̄ ∈ (0, 1], Algorithm 3 is β-repeatable for β ∈ (0, 1) satis2
+fying |TcE IS (·) − r∗ | ≤ τ ∈ R>0 except with probability 2e−2nτ , n = eD(p||q)+c
+for some c ∈ R≥0 . Moreover, for all importance distribution q satisfying
+s
+!
+
+p(x)
+c
+βτ
+− 4c
+r̄ e + 2 P log
+> D(p || q) +
+≤
+,
+(4)
+q(x)
+2
+β+1
+and some c ∈ [0, −D(p || q) + log γ], it is also γ-reliable.
+Proof. Let ϕf : X → B be the failure check function (which composes the testing system dynamics (1), state trajectory collection, and the intersection check
+∗
+against C) with a boolean output (w.l.o.g., let ϕf (x) ∈ {0, 1},
+Pn∀x). We have r =
+1
+Ep ϕ(x) and the risk estimate through Algorithm 2 as r = n i=1 ϕf (xi )p(xi )/q(xi ).
+Let L = D(p || q). Then, for n = eL+t with some t ∈ R≥0 ,
+E|r − r∗ |
+s
+!
+q
+
+
+c
+p(x)
+c
+>L+
+≤ E(ϕf (x)2 ) e− 4 + 2 P log
+q(x)
+2
+s
+!
+
+c
+p(x)
+c
+≤ r̄ e− 4 + 2 P log
+>L+
+≤ τ ′.
+q(x)
+2
+
+(5)
+
+The first inequality is due to Theorem 1.1 in [4]. The second inequality is derived as P
+r ∈ [0, 1] and ϕf (x) ∈ {0, 1}, hence E(ϕf (x)2 ) = E(ϕf (x)) ≤ r̄ =
+maxf ∈F x∈X ϕf (x)p(x).
+βτ
+2τ
+and α = β+1
+. Algorithm 3 offsets Algorithm 2’s output by at
+Let τ ′ = β+1
++βτ
+most α/2, as a result, E|r − r∗ | ≤ τ ′ + α2 = τβ+1
+= τ.
+With |r − r∗ | ≤ 1, and by Hoeffding’s inequality, we further have P(|r −
+2
+r∗ | ≥ τ ) ≤ 2e−2nτ . This proves the β-repeatability of estimation accuracy τ
+
+10
+
+Capito et al.
+2
+
+except with probability 2e−2nτ . Furthermore, for γ-reliability to be satisfied,
+the number of samples n needs to be upper bounded by γ. It is thus expected
+that the importance distribution q satisfying
+s
+!
+
+
+c
+βτ
+p(x)
+c
+≤ τ′ =
+r̄ · e− 4 + 2 P log
+>L+
+,
+(6)
+q(x)
+2
+β+1
+and γ ≥ eL+c = eD(p||q)+c ⇒ c ≤ −D(p || q) + log γ for some t ∈ R≥0 .
+This completes the proof.
+3.2
+
+Discussions
+
+Note in Algorithm 3, if cr p, q, r̄ in line 1 are replaced with the confidence
+2τ
+in line 2, and if line 4-7 are replaced with n =
+coefficient ϵ ∈ (0, 1), if α = β+1−2ϵ
+4 log (2/ϵ)
+2τ 2 (β−2ϵ)2 , the algorithm becomes the exact procedure described in Section 2.4.
+
+These differences enable the transfer from a distribution agnostic approach to
+a distribution dependent one, tailing an importance sampling based accelerated
+risk assessment algorithm with repeatable and reliable efforts.
+Specifically, r̄ ∈ [0, 1] is the maximum risk estimate among a certain set
+of possible testing subject systems F ⊂ S S×U ×W , such as the worst-case risk
+estimate for all vehicles joining a testing program. Note that having a general
+risk estimate testing algorithm that is efficiently reliable for all f ∈ S S×U ×W is
+fundamentally impossible, as demonstrated in [33]. The estimate of r̄ is necessary
+to confine the tests to a subset of ⊂ S S×U ×W and is readily obtainable in the
+testing practice. It may also be conservatively over-estimated to err on the side
+of caution, albeit at a potential cost to performance, as will be shown later.
+Moreover, the nominal and importance distributions are p and q, respectively. Note in the general statistics applications, p and q may not be known
+properties [4], hence the presented results may not be as useful or applicable.
+However, in the context of testing, p is often expected to be provided as part
+of the specifications made by standard organizations and regulatory authorities,
+while q is required for testing execution by operators and testing agencies.
+Remark 2. Not every importance sampling based testing algorithm is an accelerated testing algorithm. The accelerated performance largely relies on the
+properly chosen importance distribution q, which is out of the scope of this paper [35,34,12,15,14]. The results in this section are applicable for an arbitrary
+pair of target and importance distributions (p, q).
+The repeatability of Algorithm 3 is achieved through a trade-off with accuracy as mentioned in Section 2.4. Line 9-12 specifies the return as the medium
+value of the interval with range α that contains the original risk estimate. In
+practice, for any established α (based on the desired accuracy and probability
+of repeatability) among stakeholders, α0 can be sampled by the testing initiator
+(e.g., the regulatory authority or a standard organization) as a “secret” code
+shared among testing operators to ensure the desired β-repeatable property.
+
+Repeatable and Reliable Efforts of Accelerated Risk Assessment
+
+11
+
+The reliability of Algorithm 3, revealed by Theorem 1, is jointly determined
+by the Kullback–Leibler (KL) divergence between the two distributions and the
+value of c which is mainly associated with the typical order of fluctuations of
+log(p(X)/q(X)) from its expected value. In practice, the KL-divergence between
+p and q is immediate given the above, and one can numerically approximate the
+minimum estimate of c that satisfies (4) (e.g., an incremental trial-and-error
+search of c values from zero as demonstrated in line 5-6 in Algorithm 3 or some
+other bisection alternatives). Note cr is preferably a small value to enhance the
+efficiency, but the search with large steps will not undermine the theoretical
+properties dictated from Theorem 1. These two values (order of fluctuations and
+KL-divergence) critically influence the necessary testing efforts to minimize the
+risk estimation error (subject to the ℓ1 -norm bound of τ ) with a high probability
+2
+of 1 − 2e−2nτ , thereby insuring γ-reliability (and β-repeatability).
+Depending on the nature of f (revealed through τ̄ ), p, and q, the desired testing efforts and the level of assurance could vary significantly. However, in contrast
+to the conventional approach using RHW for test termination, the testing effort
+for any subject system can be precisely predetermined and adjusted prior to any
+testing, enabling tests to be executed with reliably repeatable outcomes.
+
+4
+
+Experiments
+
+The proposed algorithm is widely applicable across diverse problem sets, given
+knowledge of p, q and τ̄ . While it can address the issues depicted in Fig. 1 based
+on Feng et al. [15], the distribution of p utilized in that study was not explicitly
+revealed to the public [23]. This work considers two examples of applying pushover disturbances on a controlled inverted pendulum and a 7-DoF planar bipedal
+robot, Rabbit, as illustrated in Fig. 2. The examples provided exhibit dynamic
+and stochastic responses similar to those of various humanoid and legged robot
+systems. This similarity presents numerous challenges for standard testing algorithms, as discussed in the existing literature [32,33,31]. One can also refer to
+the open-source code4 for a synthesized non-robotics related example.
+Remark 3. The primary focus of this work is on testing algorithms, specifically
+their repeatability and reliability. The subjects being tested, while necessary, are
+not the central interest. The controllers for these subjects are adaptations from
+the works in [28,16,3]; and therefore, detailed descriptions are omitted.
+
+4.1
+
+The inverted pendulum pushover
+
+Testing Configuration: This standard case in the dynamics and control literature involves a vertically placed pendulum (a one-meter-long rod with a 1
+kg mass at one end and an actuated pivot at the other). A certain mechanism
+applies torque (τp ∈ [−1, 1] N·m) to the pivot point to control the pendulum’s
+4
+
+https://tinyurl.com/rp-rl-risk-est
+
+12
+
+Capito et al.
+
+Fig. 2: The inverted pendulum push-over task (left) and the legged robot
+pushover task with Rabbit [2,16] (right). Three controllers are tested for the
+inverted pendulum push-over task. Two locomotion controllers are evaluated for
+the Rabbit case.
+angle (subject to constraints |τ̇p | ≤ 10 N·m/s). The coefficient of friction is
+0.5 and the gravity is 9.817 m/s2 . Three different controllers are implemented:
+(i) a Proportional-Integral-Derivative (PID), (ii) a Linear Quadratic Regulator
+(LQR), and (iii) a nonlinear Model Predictive Controller (NMPC) [28]. Each
+controller is able to maintain the pendulum in an upright position at equilibrium (θ = θ̇ = 0) within certain disturbance levels of the initial velocity vd .
+However, due to the system’s nonlinear nature and the specific constraints on
+τp , none of the controllers can achieve a “swing-up” from a fully inverted position
+to equilibrium. As a result, with a sufficiently large vd (0.9 m/s), all controllers
+will fail. However, the respective risk of each controller is unclear. Given a nominal distribution p for vd as a truncated normal distribution (of zero mean and a
+standard deviation of 0.5), large magnitudes of vd that could fail the controller
+are thus clustered in the distribution “tails”. Two importance functions q1 and
+q2 , are introduced, each biased towards large magnitudes of vd in distinct ways
+within the sample space of Vd = [−0.9, 0.9].
+This particular case is chosen for two reasons. First, its dynamics are simple enough to obtain a nearly perfect “ground truth” risk estimate. Second, and
+more importantly, it theoretically emulates more challenging problems in the
+robot testing practice such as the push-over disturbance rejection tests of legged
+robots [32,31]. The intelligent feedback of a legged robot could amplify the uncertainties and the complexity of f , as shown by previous works in simulation and
+real-world [32,33]. However, the proposed algorithms are not relying on those insights (i.e., the knowledge of uncertainties and f ) anyway. The insights garnered
+from this case study not only shed light on the observed phenomenon but also
+hint at the potential applicability of these algorithms to the testing of legged
+robots, as presented with the Rabbit case in Section 4.2.
+Observations and Analyses: Fig. 4 demonstrates the different outcomes of γ
+(required number of sampled tests) and τ (estimation error bound in ℓ1 -norm)
+presented with the proposed testing algorithm and the direct extension of [18]
+described in Section 2.4. Algorithm 3 generally outperforms the other in terms of
+
+Repeatable and Reliable Efforts of Accelerated Risk Assessment
+
+13
+
+Fig. 3: Repeatability and reliability comparison between Algorithm 3 and Algorithm 2 with RHW-based termination condition through the inverted-pendulum
+push-over task against 3 different controllers (LQR, NMPC, and PID). Within
+each sub-figure, Algorithm 3 is configured using identical specifications with
+β = 0.4, t̄ = 0.3, τ = 0.1, which leads to 145800 samples and a failure probability (ϵ) that is extremely close to zero. It is repeated for 100 times against each
+controller. The obtained risk estimates are identical shown as the star in each
+sub-figure. The dots in all figures represent another 100 attempts of Algorithm 2
+with the RHW threshold of sr = 0.001 as the termination criterion. The r∗ for
+each controller is obtained through the approximated enumeration of all samples
+in the discretized sample space Vd with sufficiently small resolution (0.002 m/s).
+testing efficiency with similar estimation performance. As the τ̄ becomes large
+and τ becomes small, the difference between the two algorithms are less pronounced, which also aligns with the theoretical analysis. In practice, the γreliability can also be justified taking the smaller value between the two γs
+revealed through Theorem 1.
+When comparing the proposed Algorithm 3 with the traditional practice
+of RHW-based termination of importance sampling, the results are shown in
+Fig. 3. Given the hyper-parameters set for Algorithm 3, Theorem 1 guarantees
+a probability of 0.6 that the algorithm is repeatable, and the estimation error
+is bounded by 0.1 with a close-to-one probability. Empirically revealed by the
+particular tests in Fig. 3, Algorithm 3 is shown 100% repeatable, 100% accurate
+within the error bound τ , and reliable across the tests among all three subject
+controllers with the same testing effort. In comparison, when sr = 0.001 is predetermined as the threshold for Algorithm 2 taking the RHW based termination
+condition, none of the tests is repeatable (revealed by the spreading dots on all
+sub-figures) or reliable (revealed by different sample sizes). Also, it is noted that
+for the non-repeatable outcomes of Algorithm 2, the estimation error does not
+decrease w.r.t. the sample size, which (i) indicates the sr threshold is already
+sufficiently small, and (ii) further addresses the non-repeatable and non-reliable
+nature of the commonly adopted RHW-based termination approach. Moreover,
+it may be noted that the average risk estimate across 100 attempts of Algorithm 2 appears to approximate the true risk (r∗ ) of the subject controllers
+
+14
+
+Capito et al.
+
+Fig. 4: Comparing the main proposal (Algorithm 3) and the described procedure
+in Section 2.4 w.r.t. a variety of hyper-parameters. Note the γ values are shown
+in the log scale.
+under examination. Nonetheless, it’s important to underline that the algorithm,
+as per its design, is not meant to be executed across such an extensive series of
+trials; standard practice dictates a single execution. Implementing a procedure
+that necessitates multiple attempts and then determines the final risk estimate
+as the mean of these attempts would invariably escalate the testing effort.
+4.2
+
+The legged-robot pushover
+
+Testing configuration: The subject being tested is a 7-DoF 5-link planar
+legged robot named Rabbit, which is a widely studied benchmark legged robot
+system [2,5]. Two fundamentally different locomotion controllers are implemented,
+including a model-based one using the Angular Momentum Linear Inverted Pendulum (ALIP) method [16], and another incorporating template-based Reinforcement Learning (RL) [3]. Both controllers are capable of walking forward
+and backward at a variety of speeds on flat surface without the presence of other
+disturbances. The testing action is the frontal push-over force Fd following a
+parameterized periodic wave function Fd (t) = Md sgn(sin(2πfd t)). We further
+have the magnitude Md ∈ [−20, 80] N and frequency fd ∈ [0.1, 10] Hz. During
+the initialization of each test, the robot is commended to reach a steady-state
+walking speed of vs ∈ Vs = [−1, 1] m/s, followed by the frontal impact disturbance determined by a sample (Md , fd ) over the parameter sample space
+Ud = [−20, 80] × [0.1, 10] following a probability distribution. Since there are no
+legged robot testing standards available in providing the configuration of the appropriate target distribution p or existing literature exploring the development
+
+Repeatable and Reliable Efforts of Accelerated Risk Assessment
+
+15
+
+Fig. 5: Repeatability and reliability comparison between Algorithm 3 and Algorithm 2 with RHW-based termination condition for the Rabbit push-over task
+against two different controllers (RL and ALIP). Within each sub-figure, Algorithm 3 is configured using identical specifications with β = 0.4, t̄ = 0.35, τ = 0.2,
+which leads to 10939 samples and a failure probability (ϵ) that is extremely
+close to zero. It is repeated 35 times against each controller. The obtained risk
+estimates are identical, shown as the star in each sub-figure. The dots in all figures represent another 35 attempts of Algorithm 2 with the RHW threshold of
+sr = 0.13 as the termination criterion. Note r∗ is not presented in this study as
+there is no trackable solution to obtain the ground-truth risk estimate for this
+Rabbit push-over case.
+
+of the importance distribution q for this type of application [32], the following
+experiment assumes q is a uniform distribution over Vs ×Ud , and p is a truncated
+multi-variable normal distribution over the same sample space. Note with the
+intelligent and dynamic feedback of legged robot locomotion controllers, there
+does not exist any simple monotonic relation between the safety performance
+(risk of falling-over) and the disturbance parameters. For example, a large Md
+does not necessarily lead to a high risk. This has been revealed extensively with
+legged robot locomotion testing in simulation [32] and in real-world [31]. As a
+result, designing the appropriate importance distribution q is also a challenge
+and is out of the scope of this paper, yet it does not affect the main contribution
+of this paper as discussed in Remark 2
+Observations and analyses: From Fig. 5, the repeatability and reliability
+properties are immediate. The RL policy also presents a higher risk than the
+ALIP policy under the same set of coefficients of β, γ, and α. However, among
+the 1225 pairs (35 × 35) of testing attempts of Algorithm 2 with RHW-based
+stopping criteria against RL and ALIP, 35 of them end up considering RL being
+of a lower risk. This reveals a particular problem of non-repeatable tests when
+subject performance are sufficiently close, leading to the wrong justification of
+the safer subject.
+
+16
+
+Capito et al.
+
+5
+
+Conclusion
+
+To the best of our knowledge, this work has presented the first formal study
+of the importance sampling-based accelerated risk assessment testing algorithm
+that repeatably outputs the same risk estimate, and reliably works across a variety of testing subjects with high probability. Extending these findings to other
+robots, such as 3D legged robots, appears promising, though the challenge is
+not primarily related to the robot’s configuration, as the proposal is agnostic of
+f and is only sensitive to the distributions p and q. A potential direction for
+further research could be to refine the sample size bounds presented in Theorem 1, which could significantly enhance testing efficiency. Another direction is
+to explore its applicability for different types of performance measures beyond
+risk, including Boolean outcomes and complex multi-dimensional measures.
+Disclaimer. Positions and opinions presented in this work are those of the authors
+and not necessarily those of Iowa State University, The Ohio State University, and
+Transportation Research Center Inc. Responsibility for the content of the work lies
+solely with the authors.
+
+References
+1. Capito, L., Weng, B., Ozguner, U., Redmill, K.: A modeled approach for online
+adversarial test of operational vehicle safety. In: 2021 American Control Conference
+(ACC). pp. 398–404. IEEE (2021)
+2. Castillo, G.A., Weng, B., Hereid, A., Wang, Z., Zhang, W.: Reinforcement learning meets hybrid zero dynamics: A case study for rabbit. In: 2019 International
+Conference on Robotics and Automation (ICRA). pp. 284–290. IEEE (2019)
+3. Castillo, G.A., Weng, B., Yang, S., Zhang, W., Hereid, A.: Template model inspired
+task space learning for robust bipedal locomotion. In: 2023 IEEE/RSJ International
+Conference on Intelligent Robots and Systems (IROS). pp. 8582–8589. IEEE (2023)
+4. Chatterjee, S., Diaconis, P.: The sample size required in importance sampling. The
+Annals of Applied Probability 28(2), 1099–1135 (2018)
+5. Chevallereau, C., Abba, G., Aoustin, Y., Plestan, F., Westervelt, E., CanudasDe-Wit, C., Grizzle, J.: Rabbit: a testbed for advanced control theory. IEEE Control Systems Magazine 23(5), 57–79 (2003). https://doi.org/10.1109/MCS.2003.
+1234651
+6. Ding, W., Chen, B., Li, B., Eun, K.J., Zhao, D.: Multimodal safety-critical scenarios generation for decision-making algorithms evaluation. IEEE Robotics and
+Automation Letters 6(2), 1551–1558 (2021)
+7. Ding, W., Chen, B., Xu, M., Zhao, D.: Learning to collide: An adaptive safetycritical scenarios generating method. In: 2020 IEEE/RSJ International Conference
+on Intelligent Robots and Systems (IROS). pp. 2243–2250. IEEE (2020)
+8. Eaton, E., Hussing, M., Kearns, M., Sorrell, J.: Replicable reinforcement learning.
+Advances in Neural Information Processing Systems 36 (2024)
+9. Falco, J., Hemphill, D., Kimble, K., Messina, E., Norton, A., Ropelato, R., Yanco,
+H.: Benchmarking protocols for evaluating grasp strength, grasp cycle time, finger strength, and finger repeatability of robot end-effectors. IEEE robotics and
+automation letters 5(2), 644–651 (2020)
+
+Repeatable and Reliable Efforts of Accelerated Risk Assessment
+
+17
+
+10. Fan, C., Qi, B., Mitra, S., Viswanathan, M.: D ry vr: data-driven verification and
+compositional reasoning for automotive systems. In: International Conference on
+Computer Aided Verification. pp. 441–461. Springer (2017)
+11. Feldman, V.: A general characterization of the statistical query complexity. In:
+Conference on learning theory. pp. 785–830. PMLR (2017)
+12. Feng, S., Feng, Y., Sun, H., Zhang, Y., Liu, H.X.: Adaptive testing scenario library
+generation for connected and automated vehicles. arXiv preprint arXiv:2003.03712
+(2020)
+13. Feng, S., Feng, Y., Yu, C., Zhang, Y., Liu, H.X.: Testing scenario library generation
+for connected and automated vehicles, part i: Methodology. IEEE Transactions on
+Intelligent Transportation Systems (2020)
+14. Feng, S., Sun, H., Yan, X., Zhu, H., Zou, Z., Shen, S., Liu, H.X.: Dense reinforcement learning for safety validation of autonomous vehicles. Nature 615(7953),
+620–627 (2023)
+15. Feng, S., Yan, X., Sun, H., Feng, Y., Liu, H.X.: Intelligent driving intelligence test
+for autonomous vehicles with naturalistic and adversarial environment. Nature
+Communications 12(1), 1–14 (2021)
+16. Gong, Y., Grizzle, J.: One-step ahead prediction of angular momentum about
+the contact point for control of bipedal locomotion: Validation in a lip-inspired
+controller. In: 2021 IEEE International Conference on Robotics and Automation
+(ICRA). pp. 2832–2838. IEEE (2021)
+17. Gutjahr, W.J.: Importance sampling of test cases in Markovian software usage
+models. Probability in engineering and informational sciences 11(1), 19–36 (1997)
+18. Impagliazzo, R., Lei, R., Pitassi, T., Sorrell, J.: Reproducibility in learning. In: Proceedings of the 54th Annual ACM SIGACT Symposium on Theory of Computing.
+pp. 818–831 (2022)
+19. Koren, M., Kochenderfer, M.J.: Efficient autonomy validation in simulation with
+adaptive stress testing. In: 2019 IEEE Intelligent Transportation Systems Conference (ITSC). pp. 4178–4183. IEEE (2019)
+20. Kwiatkowska, M., Norman, G., Parker, D.: Stochastic model checking. Formal
+Methods for Performance Evaluation: 7th International School on Formal Methods
+for the Design of Computer, Communication, and Software Systems, SFM 2007,
+Bertinoro, Italy, May 28-June 2, 2007, Advanced Lectures 7 pp. 220–270 (2007)
+21. Lee, R., Mengshoel, O.J., Kochenderfer, M.J.: Adaptive stress testing of safetycritical systems. Safe, Autonomous and Intelligent Vehicles pp. 77–95 (2019)
+22. Liu, H.X., Feng, S.: “curse of rarity" for autonomous vehicles. arXiv preprint
+arXiv:2207.02749 (2022)
+23. Michigan Traffic Lab: Intelligent driving intelligence test for autonomous vehicles with naturalistic and adversarial environment. https://github.com/
+michigan-traffic-lab/Naturalistic-and-Adversarial-Driving-Environment
+(2023)
+24. Mooring, B., Pack, T.: Determination and specification of robot repeatability. In:
+Proceedings. 1986 IEEE International Conference on Robotics and Automation.
+vol. 3, pp. 1017–1023. IEEE (1986)
+25. Pineau, J., Vincent-Lamarre, P., Sinha, K., Larivière, V., Beygelzimer, A., d’Alché
+Buc, F., Fox, E., Larochelle, H.: Improving reproducibility in machine learning
+research (a report from the neurips 2019 reproducibility program). Journal of Machine Learning Research 22(164), 1–20 (2021)
+26. Ross, S.M.: Introductory statistics. Academic Press (2017)
+
+18
+
+Capito et al.
+
+27. Taylor, B.N., Kuyatt, C.E., et al.: Guidelines for evaluating and expressing the
+uncertainty of NIST measurement results, vol. 1297. US Department of Commerce,
+Technology Administration, National Institute of Standards and Technology (1994)
+28. Varghese, E.S., Vincent, A.K., Bagyaveereswaran, V.: Optimal control of inverted
+pendulum system using pid controller, lqr and mpc. In: IOP Conference Series:
+Materials Science and Engineering. vol. 263, p. 052007. IOP Publishing (2017)
+29. Wasserman, L.: All of statistics: a concise course in statistical inference. Springer
+Science & Business Media (2013)
+30. Weng, B., Capito Ruiz, L.J., Ozguner, U., Redmill, K.: Towards guaranteed safety
+assurance of automated driving systems with scenario sampling: An invariant set
+perspective. IEEE Transactions on Intelligent Vehicles (2021). https://doi.org/
+10.1109/TIV.2021.3117049
+31. Weng, B., Castillo, G.A., Kang, Y.S., Hereid, A.: Towards standardized disturbance
+rejection testing of legged robot locomotion with linear impactor: A preliminary
+study, observations, and implications. arXiv preprint arXiv:2308.14636 (2023)
+32. Weng, B., Castillo, G.A., Zhang, W., Hereid, A.: On safety testing, validation, and
+characterization with scenario-sampling: A case study of legged robots. In: 2022
+IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS).
+pp. 5179–5186. IEEE (2022)
+33. Weng, B., Castillo, G.A., Zhang, W., Hereid, A.: On the comparability and optimal aggressiveness of the adversarial scenario-based safety testing of robots. IEEE
+Transactions on Robotics (2023). https://doi.org/10.1109/TRO.2023.3267020
+34. Zhao, D., Huang, X., Peng, H., Lam, H., LeBlanc, D.J.: Accelerated evaluation of
+automated vehicles in car-following maneuvers. IEEE Transactions on Intelligent
+Transportation Systems 19(3), 733–744 (2017)
+35. Zhao, D., Lam, H., Peng, H., Bao, S., LeBlanc, D.J., Nobukawa, K., Pan, C.S.: Accelerated evaluation of automated vehicles safety in lane-change scenarios based on
+importance sampling techniques. IEEE Transactions on Intelligent Transportation
+Systems 18(3), 595–607 (2016)
+
+
